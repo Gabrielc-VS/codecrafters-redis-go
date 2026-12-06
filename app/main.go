@@ -27,17 +27,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	conn.Write([]byte("+PONG\r\n"))
+	buffer := make([]byte, 1024)
+	for {
+		_, err := conn.Read(buffer)
+		if err != nil {
+			fmt.Println("Error reading from client: ", err.Error())
+			os.Exit(1)
+		}
 
-	// var buffer []byte
-	// read, err := conn.Read(buffer)
-	// if err != nil || read < 0 {
-	// 	fmt.Println("Error reading from client: ", err.Error())
-	// 	os.Exit(1)
-	// }
-
-	// if strings.Contains(string(buffer), "PING") {
-	// 	conn.Write([]byte("+PONG\r\n"))
-	// }
+		conn.Write([]byte("+PONG\r\n"))
+	}
 
 }
