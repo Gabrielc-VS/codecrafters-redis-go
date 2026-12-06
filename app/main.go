@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"strings"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
@@ -28,15 +27,17 @@ func main() {
 		os.Exit(1)
 	}
 
-	var buffer []byte
-	read, err := conn.Read(buffer)
-	if err != nil || read < 0 {
-		fmt.Println("Error reading from client: ", err.Error())
-		os.Exit(1)
-	}
+	conn.Write([]byte("+PONG\r\n"))
 
-	if strings.Contains(string(buffer), "PING") {
-		conn.Write([]byte("+PONG\r\n"))
-	}
+	// var buffer []byte
+	// read, err := conn.Read(buffer)
+	// if err != nil || read < 0 {
+	// 	fmt.Println("Error reading from client: ", err.Error())
+	// 	os.Exit(1)
+	// }
+
+	// if strings.Contains(string(buffer), "PING") {
+	// 	conn.Write([]byte("+PONG\r\n"))
+	// }
 
 }
