@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"net"
 	"os"
@@ -16,20 +17,65 @@ func handleConnection(conn net.Conn) {
 		_, err := conn.Read(buffer)
 		if err != nil {
 			fmt.Println("Error reading from client: ", err.Error())
-			os.Exit(1)
+			continue
 		}
 
-		_, err = conn.Write([]byte("+PONG\r\n"))
-		if err != nil {
-			fmt.Println("Error Writing to client: ", err.Error())
-			os.Exit(1)
+		fmt.Printf("buffer: %s\n", string(buffer))
+
+		pos := 0
+		array, ok := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})), &pos)
+		if !ok {
+			fmt.Println("Parser Error")
+			continue
 		}
+
+		if len(array) < 1 {
+			continue
+		}
+
+		for i := 0; i < len(array); i++ {
+			fmt.Printf("array item %d: %v\n", i, array[i])
+		}
+
+		command, ok := array[0].(string)
+		if !ok {
+			fmt.Println("First argument must be a string")
+			continue
+		}
+		if command == "PING" {
+			err = ping(conn, array)
+			if err != nil {
+				fmt.Println("Error Pinging client: ", err.Error())
+				continue
+			}
+		} else if command == "ECHO" {
+			err = echo(conn, array)
+			if err != nil {
+				fmt.Println("Error Pinging client", err.Error())
+				continue
+			}
+		} else {
+			fmt.Println("Command not found")
+		}
+
 	}
 }
 
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
-	fmt.Println("Logs from your program will appear here!")
+	// fmt.Println("Logs from your program will appear here!")
+	// pos := 0
+	// array, ok := RESP_Parser("*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n", &pos)
+	// if !ok {
+	// 	fmt.Println("Test parser error")
+	// }
+
+	// for i := 0; i < len(array); i++ {
+	// 	fmt.Printf("array value %d: %v\n", i, array[i])
+	// }
+
+	// echo(nil, array)
+	// return
 
 	// Uncomment the code below to pass the first stage
 

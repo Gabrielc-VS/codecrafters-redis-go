@@ -1,16 +1,83 @@
 package main
 
-// import (
-// 	""
-// )
+import (
+	"fmt"
+)
 
-// type RESP_element struct {
-// }
+func getNumFromString(input string, pos *int) int {
+	num := 0
+	for *pos < len(input) && input[*pos] != '\r' && input[*pos] != '\n' {
+		num *= 10
+		num += int(input[*pos] - '0')
+		(*pos)++
+	}
 
-// func RESP_Parser(string input) {
+	return num
+}
 
-// }
+func RESP_Parser(input string, pos *int) (output []any, ok bool) {
+	if input[*pos] != '*' {
+		fmt.Println("Parser, Invalid RESP array")
+		return nil, false
+	}
 
-// func string_parser(string input, int *pos) (bool ok) {
+	*pos++
+	size := getNumFromString(input, pos)
+	// fmt.Printf("array size: %d\n", size)
+	output = make([]any, size)
 
-// }
+	array_pos := 0
+	for *pos < len(input) && array_pos < size {
+		// fmt.Printf("POS: %d\n", *pos)
+		// fmt.Printf("current character: %c\n", input[*pos])
+		switch input[*pos] {
+		case '\r':
+			*pos++
+			continue
+		case '\n':
+			*pos++
+			continue
+
+		case '*':
+			nested_array, ok := RESP_Parser(input, pos)
+			if !ok {
+				fmt.Println("Parser, nested array parsing error")
+				return nil, false
+			}
+			output[array_pos] = nested_array
+			array_pos++
+			break
+		case '$':
+			bulkString, ok := BulkStringParser(input, pos)
+			if !ok {
+				fmt.Println("Parser, bulk string parsing error")
+				return nil, false
+			}
+			output[array_pos] = bulkString
+			array_pos++
+			break
+
+		default:
+			fmt.Println("Parser, Unknown character")
+			*pos++
+			break
+		}
+	}
+
+	return output, true
+}
+
+func BulkStringParser(input string, pos *int) (output string, ok bool) {
+	if input[*pos] != '$' {
+		fmt.Println("Parser, Invalid bulk string")
+		return "", false
+	}
+
+	*pos++
+	size := getNumFromString(input, pos)
+	*pos += 2
+	output = input[*pos : *pos+size]
+	*pos += size
+
+	return output, true
+}
