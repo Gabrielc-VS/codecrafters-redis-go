@@ -51,11 +51,23 @@ func handleConnection(conn net.Conn) {
 		} else if command == "ECHO" {
 			err = echo(conn, array)
 			if err != nil {
-				fmt.Println("Error Pinging client", err.Error())
+				fmt.Println("Error ECHO-ing: ", err.Error())
+				continue
+			}
+		} else if command == "SET" {
+			err = set(conn, array)
+			if err != nil {
+				fmt.Println("Error Set-ing: ", err.Error())
+				continue
+			}
+		} else if command == "GET" {
+			err = get(conn, array)
+			if err != nil {
+				fmt.Println("Error GET-ing: ", err.Error())
 				continue
 			}
 		} else {
-			fmt.Println("Command not found")
+			fmt.Println("Unknown command")
 		}
 
 	}
