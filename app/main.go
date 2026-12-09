@@ -37,39 +37,10 @@ func handleConnection(conn net.Conn) {
 			fmt.Printf("array item %d: %v\n", i, array[i])
 		}
 
-		command, ok := array[0].(string)
-		if !ok {
-			fmt.Println("First argument must be a string")
-			continue
+		err = HandleCommand(conn, array)
+		if err != nil {
+			fmt.Println("Command error: ", err.Error())
 		}
-		if command == "PING" {
-			err = ping(conn, array)
-			if err != nil {
-				fmt.Println("Error Pinging client: ", err.Error())
-				continue
-			}
-		} else if command == "ECHO" {
-			err = echo(conn, array)
-			if err != nil {
-				fmt.Println("Error ECHO-ing: ", err.Error())
-				continue
-			}
-		} else if command == "SET" {
-			err = set(conn, array)
-			if err != nil {
-				fmt.Println("Error Set-ing: ", err.Error())
-				continue
-			}
-		} else if command == "GET" {
-			err = get(conn, array)
-			if err != nil {
-				fmt.Println("Error GET-ing: ", err.Error())
-				continue
-			}
-		} else {
-			fmt.Println("Unknown command")
-		}
-
 	}
 }
 

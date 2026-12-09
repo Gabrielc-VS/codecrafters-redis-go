@@ -8,16 +8,67 @@ import (
 
 // might have to make byte
 
-type mapValue struct {
+type pairMapValue struct {
 	value     string
 	startTime *time.Time
 	expire    *int64 // long
 }
 
-var globalMap = make(map[string]mapValue)
+var pairMap = make(map[string]pairMapValue)
+var listMap = make(map[string][]string) //I think only strings
+
+func HandleCommand(conn net.Conn, array []any) error {
+	command, ok := array[0].(string)
+	if !ok {
+		return fmt.Errorf("First argument must be a string")
+	}
+
+	var err error
+	switch command {
+	case "PING":
+		err = ping(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error PING-ing: ", err.Error())
+		}
+		break
+
+	case "ECHO":
+		err = echo(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error ECHO-ing: ", err.Error())
+		}
+		break
+
+	case "SET":
+		err = set(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error SET-ing: ", err.Error())
+		}
+		break
+
+	case "GET":
+		err = get(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error GET-ing: ", err.Error())
+		}
+		break
+
+	case "RPUSH":
+		err = rpush(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error RPUSH-ing: ", err.Error())
+		}
+		break
+
+	default:
+		return fmt.Errorf("Unknown command")
+	}
+
+	return nil
+}
 
 func ping(conn net.Conn, array []any) error {
-	_, err := conn.Write([]byte("+PONG\r\n"))
+	_, err := conn.Write(SimpleString("PONG"))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
@@ -36,7 +87,7 @@ func echo(conn net.Conn, array []any) error {
 
 	fmt.Printf("Word: %s\n", word)
 
-	_, err := conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(word), word)))
+	_, err := conn.Write(BulkString(word))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
@@ -58,7 +109,7 @@ func set(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 2nd argument type, must be string")
 	}
 
-	value := mapValue{
+	value := pairMapValue{
 		value:     valueString,
 		startTime: nil,
 		expire:    nil,
@@ -81,7 +132,7 @@ func set(conn net.Conn, array []any) error {
 		var expire int64
 
 		if expireOption == "PX" {
-			expire = int64(getNumFromString(expire_string, &pos)) //miliseconds to time
+			expire = int64(getNumFromString(expire_string, &pos)) //milliseconds to time
 		} else if expireOption != "EX" {
 			expire = int64(getNumFromString(expire_string, &pos)) //seconds to time
 		} else {
@@ -90,12 +141,12 @@ func set(conn net.Conn, array []any) error {
 
 		value.expire = &expire
 		fmt.Printf("Start time: %d\n", now.UnixMilli())
-		fmt.Printf("expire miliseconds: %d\n", expire)
+		fmt.Printf("expire milliseconds: %d\n", expire)
 	}
 
-	globalMap[key] = value
+	pairMap[key] = value
 
-	_, err := conn.Write([]byte("+OK\r\n"))
+	_, err := conn.Write(SimpleString("OK"))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
@@ -114,14 +165,21 @@ func get(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 2nd argument type, must be string")
 	}
 
-	value := globalMap[key]
+	value, ok := pairMap[key]
+	if !ok { //couldn't find key
+		_, err := conn.Write([]byte(NULLBULKSTRING))
+		if err != nil {
+			return fmt.Errorf("Error Writing to client: ", err.Error())
+		}
+		return nil
+	}
 
 	if value.startTime != nil && value.expire != nil {
 		fmt.Printf("now: %d\n", now.UnixMilli())
 		expireTime := (*value.startTime).Add(time.Duration(*value.expire) * time.Millisecond)
 		fmt.Printf("expire_time : %d\n", expireTime.UnixMilli())
 		if !now.Before(expireTime) {
-			_, err := conn.Write([]byte("$-1\r\n"))
+			_, err := conn.Write([]byte(NULLBULKSTRING))
 			if err != nil {
 				return fmt.Errorf("Error Writing to client: ", err.Error())
 			}
@@ -129,7 +187,46 @@ func get(conn net.Conn, array []any) error {
 		}
 	}
 
-	_, err := conn.Write([]byte(fmt.Sprintf("$%d\r\n%s\r\n", len(value.value), value.value)))
+	_, err := conn.Write(BulkString(value.value))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+
+	return nil
+}
+
+func rpush(conn net.Conn, array []any) error {
+	if len(array) < 3 {
+		return fmt.Errorf("Invalid No. arguments")
+	}
+
+	key, ok := array[1].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 2nd argument type, must be string")
+	}
+
+	stringArray := make([]string, 0)
+	for i := 2; i < len(array); i++ {
+		valueString, ok := array[i].(string)
+		if !ok {
+			return fmt.Errorf("Invalid argument type at pos %d, must be string", i)
+		}
+
+		stringArray = append(stringArray, valueString)
+	}
+
+	// for i := 0; i < len(stringArray); i++ {
+	// 	fmt.Printf("String array %d: %s", i, stringArray[i])
+	// }
+
+	value, ok := listMap[key]
+	if !ok {
+		listMap[key] = stringArray
+	} else {
+		listMap[key] = append(value, stringArray...)
+	}
+
+	_, err := conn.Write(RESPint(int64(len(listMap[key]))))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}

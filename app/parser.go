@@ -4,6 +4,27 @@ import (
 	"fmt"
 )
 
+const NULLBULKSTRING = "$-1\r\n"
+
+func BulkString(input string) []byte {
+	return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(input), input))
+}
+
+func SimpleString(input string) []byte {
+	return []byte(fmt.Sprintf("+%s\r\n", input))
+}
+
+func RESPint(input int64) []byte { //specifically does 64 bit ints
+	var sign rune
+	if input < 0 {
+		sign = '-'
+	} else {
+		sign = '+'
+	}
+
+	return []byte(fmt.Sprintf(":%c%d\r\n", sign, input))
+}
+
 func getNumFromString(input string, pos *int) int {
 	num := 0
 	for *pos < len(input) && input[*pos] != '\r' && input[*pos] != '\n' {
