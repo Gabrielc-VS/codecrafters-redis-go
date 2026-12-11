@@ -392,12 +392,12 @@ func lpop(conn net.Conn, array []any) error {
 	}
 
 	list, ok := listMap[key]
-	value := []string{NULLBULKSTRING}
-	if ok {
-		value = slices.Delete(list, 0, 1)
+	value := NULLBULKSTRING
+	if ok && len(list) > 0 {
+		value, listMap[key] = list[0], slices.Delete(list, 0, 1)
 	}
 
-	_, err := conn.Write(BulkString(value[0]))
+	_, err := conn.Write(BulkString(value))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
