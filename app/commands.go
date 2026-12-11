@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"slices"
 	"time"
 )
 
@@ -78,6 +79,13 @@ func HandleCommand(conn net.Conn, array []any) error {
 		err = llen(conn, array)
 		if err != nil {
 			return fmt.Errorf("Error LLEN-ing: ", err.Error())
+		}
+		break
+
+	case "LPOP":
+		err = lpop(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error LPOP-ing: ", err.Error())
 		}
 		break
 
@@ -366,6 +374,30 @@ func llen(conn net.Conn, array []any) error {
 	}
 
 	_, err := conn.Write(RESPint(int64(length)))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+
+	return nil
+}
+
+func lpop(conn net.Conn, array []any) error {
+	if len(array) != 2 {
+		return fmt.Errorf("Invalid No. arguments")
+	}
+
+	key, ok := array[1].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 2nd argument type, must be string")
+	}
+
+	list, ok := listMap[key]
+	value := []string{NULLBULKSTRING}
+	if ok {
+		value = slices.Delete(list, 0, 1)
+	}
+
+	_, err := conn.Write(BulkString(value[0]))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
