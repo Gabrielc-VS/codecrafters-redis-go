@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"strconv"
 	"time"
 )
 
@@ -464,9 +465,11 @@ func blpop(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 2nd argument type, must be string")
 	}
 
-	pos := 0
-	timeoutSeconds := getNumFromString(timeoutString, &pos)
-	expireTime := start.Add(time.Duration(timeoutSeconds * int(time.Second)))
+	timeoutSeconds, err := strconv.ParseFloat(timeoutString, 64)
+	if err != nil {
+		return err
+	}
+	expireTime := start.Add(time.Duration(timeoutSeconds * float64(time.Second)))
 	for !time.Now().After(expireTime) || timeoutSeconds == 0 {
 		if len(listMap[key]) != 0 {
 			value := listMap[key][0]
@@ -479,7 +482,7 @@ func blpop(conn net.Conn, array []any) error {
 		}
 	}
 
-	_, err := conn.Write(BulkString(NULLRESPARRAY))
+	_, err = conn.Write([]byte(NULLRESPARRAY))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
