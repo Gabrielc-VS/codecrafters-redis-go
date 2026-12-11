@@ -60,12 +60,20 @@ func HandleCommand(conn net.Conn, array []any) error {
 		}
 		break
 
+	case "LPUSH":
+		err = lpush(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error LPUSH-ing: ", err.Error())
+		}
+		break
+
 	case "LRANGE":
 		err = lrange(conn, array)
 		if err != nil {
 			return fmt.Errorf("Error LRANGE-ing: ", err.Error())
 		}
 		break
+
 	default:
 		return fmt.Errorf("Unknown command")
 	}
@@ -221,15 +229,50 @@ func rpush(conn net.Conn, array []any) error {
 		stringArray = append(stringArray, valueString)
 	}
 
-	// for i := 0; i < len(stringArray); i++ {
-	// 	fmt.Printf("String array %d: %s", i, stringArray[i])
-	// }
-
 	value, ok := listMap[key]
 	if !ok {
 		listMap[key] = stringArray
 	} else {
 		listMap[key] = append(value, stringArray...)
+	}
+
+	_, err := conn.Write(RESPint(int64(len(listMap[key]))))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+
+	return nil
+}
+
+func lpush(conn net.Conn, array []any) error {
+	if len(array) < 3 {
+		return fmt.Errorf("Invalid No. arguments")
+	}
+
+	key, ok := array[1].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 2nd argument type, must be string")
+	}
+
+	stringArray := make([]string, 0)
+	for i := len(array); i >= 2; i-- { //lpush inserts in reverse order
+		valueString, ok := array[i].(string)
+		if !ok {
+			return fmt.Errorf("Invalid argument type at pos %d, must be string", i)
+		}
+
+		stringArray = append(stringArray, valueString)
+	}
+
+	value, ok := listMap[key]
+	if !ok {
+		listMap[key] = stringArray
+	} else {
+		listMap[key] = append(stringArray, value...)
+	}
+
+	for i := 0; i < len(listMap[key]); i++ {
+		fmt.Printf("list: %v\n", listMap[key][i])
 	}
 
 	_, err := conn.Write(RESPint(int64(len(listMap[key]))))
