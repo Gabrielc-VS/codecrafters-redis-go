@@ -60,6 +60,12 @@ func HandleCommand(conn net.Conn, array []any) error {
 		}
 		break
 
+	case "LRANGE":
+		err = lrange(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error LRANGE-ing: ", err.Error())
+		}
+		break
 	default:
 		return fmt.Errorf("Unknown command")
 	}
@@ -227,6 +233,60 @@ func rpush(conn net.Conn, array []any) error {
 	}
 
 	_, err := conn.Write(RESPint(int64(len(listMap[key]))))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+
+	return nil
+}
+
+func lrange(conn net.Conn, array []any) error {
+	if len(array) != 4 {
+		return fmt.Errorf("Invalid No. arguments")
+	}
+
+	key, ok := array[1].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 2nd argument type, must be string")
+	}
+
+	startString, ok := array[2].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 3rd argument type, must be string")
+	}
+
+	stopString, ok := array[3].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 4th argument type, must be string")
+	}
+
+	pos := 0
+	start := getNumFromString(startString, &pos)
+	pos = 0
+	stop := getNumFromString(stopString, &pos)
+
+	fmt.Printf("start: %d\n", start)
+	fmt.Printf("stop: %d\n", stop)
+
+	list, ok := listMap[key] //if no list exist then returns 0 value of type
+	if ok {
+		if stop >= len(list) {
+			stop = len(array) - 1
+		}
+
+		if start >= len(list) || start > stop {
+			list = []string{} //make empty
+		} else {
+			list = list[start : stop+1]
+		}
+	}
+
+	anyArray := make([]any, len(list))
+	for i, s := range list {
+		anyArray[i] = s
+	}
+
+	_, err := conn.Write(RESParray(anyArray))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}

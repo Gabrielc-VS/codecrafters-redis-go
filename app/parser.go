@@ -25,6 +25,31 @@ func RESPint(input int64) []byte { //specifically does 64 bit ints
 	return []byte(fmt.Sprintf(":%c%d\r\n", sign, input))
 }
 
+func RESParray(input []any) []byte {
+	output := []byte(fmt.Sprintf("*%d\r\n", len(input)))
+
+	for i := 0; i < len(input); i++ {
+		var appendValue []byte
+		switch value := input[i].(type) {
+		case string:
+			appendValue = BulkString(value)
+			break
+
+		case int:
+			appendValue = RESPint(int64(value))
+			break
+
+		default:
+			appendValue = []byte(NULLBULKSTRING)
+			break
+		}
+
+		output = append(output, appendValue...)
+	}
+
+	return output
+}
+
 func getNumFromString(input string, pos *int) int {
 	num := 0
 	for *pos < len(input) && input[*pos] != '\r' && input[*pos] != '\n' {
