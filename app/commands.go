@@ -394,7 +394,8 @@ func lpop(conn net.Conn, array []any) error {
 	list, ok := listMap[key]
 	value := NULLBULKSTRING
 	if ok && len(list) > 0 {
-		value, listMap[key] = list[0], slices.Delete(list, 0, 1)
+		value = list[0]
+		listMap[key] = slices.Delete(list, 0, 1)
 	}
 
 	_, err := conn.Write(BulkString(value))
