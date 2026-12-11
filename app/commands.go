@@ -260,19 +260,24 @@ func lrange(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 4th argument type, must be string")
 	}
 
+	list, ok := listMap[key] //if no list exist then returns 0 value of type
+
 	pos := 0
 	start := getNumFromString(startString, &pos)
 	pos = 0
-	stop := getNumFromString(stopString, &pos)
+	stop := min(getNumFromString(stopString, &pos), len(list)-1)
+
+	if start < 0 {
+		start = max(start+len(list), 0)
+	}
+
+	if stop < 0 {
+		stop = max(stop+len(list), 0)
+	}
 
 	fmt.Printf("start: %d\n", start)
 	fmt.Printf("stop: %d\n", stop)
-
-	list, ok := listMap[key] //if no list exist then returns 0 value of type
 	if ok {
-		if stop >= len(list) {
-			stop = len(array) - 1
-		}
 
 		if start >= len(list) || start > stop {
 			list = []string{} //make empty

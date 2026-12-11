@@ -20,7 +20,7 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
-		fmt.Printf("buffer: %s\n", string(buffer))
+		// fmt.Printf("buffer: %s\n", string(buffer))
 
 		pos := 0
 		array, ok := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})), &pos)
@@ -33,9 +33,9 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
-		for i := 0; i < len(array); i++ {
-			fmt.Printf("array item %d: %v\n", i, array[i])
-		}
+		// for i := 0; i < len(array); i++ {
+		// 	fmt.Printf("array item %d: %v\n", i, array[i])
+		// }
 
 		err = HandleCommand(conn, array)
 		if err != nil {

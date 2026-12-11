@@ -52,13 +52,20 @@ func RESParray(input []any) []byte {
 
 func getNumFromString(input string, pos *int) int {
 	num := 0
+	sign := 1
 	for *pos < len(input) && input[*pos] != '\r' && input[*pos] != '\n' {
+		if input[*pos] == '-' || input[*pos] == '+' {
+			if input[*pos] == '-' {
+				sign = -1
+			}
+			*pos++
+		}
 		num *= 10
 		num += int(input[*pos] - '0')
 		(*pos)++
 	}
 
-	return num
+	return sign * num
 }
 
 func RESP_Parser(input string, pos *int) (output []any, ok bool) {
