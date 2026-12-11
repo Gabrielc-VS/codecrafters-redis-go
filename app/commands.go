@@ -89,6 +89,13 @@ func HandleCommand(conn net.Conn, array []any) error {
 		}
 		break
 
+	case "BLPOP":
+		err = blpop(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error BLPOP-ing: ", err.Error())
+		}
+		break
+
 	default:
 		return fmt.Errorf("Unknown command")
 	}
@@ -394,6 +401,13 @@ func lpop(conn net.Conn, array []any) error {
 	list, ok := listMap[key]
 
 	if len(array) == 3 {
+		if !ok || len(list) == 0 {
+			_, err := conn.Write([]byte(NULLRESPARRAY))
+			if err != nil {
+				return fmt.Errorf("Error Writing to client: ", err.Error())
+			}
+		}
+
 		numPopsString, ok := array[2].(string)
 		if !ok {
 			return fmt.Errorf("Invalid 3rd argument type, must be string")
@@ -427,6 +441,45 @@ func lpop(conn net.Conn, array []any) error {
 	}
 
 	_, err := conn.Write(BulkString(value))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+
+	return nil
+}
+
+func blpop(conn net.Conn, array []any) error {
+	start := time.Now()
+	if len(array) != 2 && len(array) != 3 {
+		return fmt.Errorf("Invalid No. arguments")
+	}
+
+	key, ok := array[1].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 2nd argument type, must be string")
+	}
+
+	timeoutString, ok := array[2].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 2nd argument type, must be string")
+	}
+
+	pos := 0
+	timeoutSeconds := getNumFromString(timeoutString, &pos)
+	expireTime := start.Add(time.Duration(timeoutSeconds * int(time.Second)))
+	for !time.Now().After(expireTime) || timeoutSeconds == 0 {
+		if len(listMap[key]) != 0 {
+			value := listMap[key][0]
+			listMap[key] = slices.Delete(listMap[key], 0, 1)
+
+			_, err := conn.Write(RESParray([]any{key, value}))
+			if err != nil {
+				return fmt.Errorf("Error Writing to client: ", err.Error())
+			}
+		}
+	}
+
+	_, err := conn.Write(BulkString(NULLRESPARRAY))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}

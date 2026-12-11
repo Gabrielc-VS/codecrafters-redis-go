@@ -5,6 +5,7 @@ import (
 )
 
 const NULLBULKSTRING = "$-1\r\n"
+const NULLRESPARRAY = "*-1\r\n"
 
 func BulkString(input string) []byte {
 	return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(input), input))
