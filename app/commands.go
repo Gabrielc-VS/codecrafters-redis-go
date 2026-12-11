@@ -382,7 +382,7 @@ func llen(conn net.Conn, array []any) error {
 }
 
 func lpop(conn net.Conn, array []any) error {
-	if len(array) != 2 {
+	if len(array) != 2 && len(array) != 3 {
 		return fmt.Errorf("Invalid No. arguments")
 	}
 
@@ -392,6 +392,34 @@ func lpop(conn net.Conn, array []any) error {
 	}
 
 	list, ok := listMap[key]
+
+	if len(array) == 3 {
+		numPopsString, ok := array[2].(string)
+		if !ok {
+			return fmt.Errorf("Invalid 3rd argument type, must be string")
+		}
+
+		pos := 0
+		numPops := getNumFromString(numPopsString, &pos)
+
+		// fmt.Printf("numpops: %d\n", numPops)
+		numPops = min(numPops, len(list))
+		valueArray := make([]any, numPops)
+
+		for i := 0; i < numPops; i++ {
+			valueArray[i] = list[i]
+		}
+
+		listMap[key] = slices.Delete(list, 0, numPops)
+
+		_, err := conn.Write(RESParray(valueArray))
+		if err != nil {
+			return fmt.Errorf("Error Writing to client: ", err.Error())
+		}
+
+		return nil
+	}
+
 	value := NULLBULKSTRING
 	if ok && len(list) > 0 {
 		value = list[0]
