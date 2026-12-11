@@ -255,7 +255,7 @@ func lpush(conn net.Conn, array []any) error {
 	}
 
 	stringArray := make([]string, 0)
-	for i := len(array); i >= 2; i-- { //lpush inserts in reverse order
+	for i := len(array) - 1; i >= 2; i-- { //lpush inserts in reverse order
 		valueString, ok := array[i].(string)
 		if !ok {
 			return fmt.Errorf("Invalid argument type at pos %d, must be string", i)
