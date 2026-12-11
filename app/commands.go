@@ -74,6 +74,13 @@ func HandleCommand(conn net.Conn, array []any) error {
 		}
 		break
 
+	case "LLEN":
+		err = llen(conn, array)
+		if err != nil {
+			return fmt.Errorf("Error LLEN-ing: ", err.Error())
+		}
+		break
+
 	default:
 		return fmt.Errorf("Unknown command")
 	}
@@ -335,6 +342,30 @@ func lrange(conn net.Conn, array []any) error {
 	}
 
 	_, err := conn.Write(RESParray(anyArray))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+
+	return nil
+}
+
+func llen(conn net.Conn, array []any) error {
+	if len(array) != 2 {
+		return fmt.Errorf("Invalid No. arguments")
+	}
+
+	key, ok := array[1].(string)
+	if !ok {
+		return fmt.Errorf("Invalid 2nd argument type, must be string")
+	}
+
+	list, ok := listMap[key]
+	length := 0
+	if ok {
+		length = len(list)
+	}
+
+	_, err := conn.Write(RESPint(int64(length)))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
