@@ -57,7 +57,7 @@ func WriteToMap(key string, value RedisValue) {
 
 func ReadFromMap(key string) (RedisValue, bool) {
 	mapMutex.RLock()
-	defer mapMutex.Unlock()
+	defer mapMutex.RUnlock()
 	val, ok := Map[key]
 	return val, ok
 }
