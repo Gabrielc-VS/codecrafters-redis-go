@@ -224,6 +224,13 @@ func lrange(conn net.Conn, array []any) error {
 	}
 
 	mapValue, ok := Map[key] //if no list exist then returns 0 value of type
+	if !ok {
+		_, err := conn.Write(EncodeRESParray([]any{}))
+		if err != nil {
+			return fmt.Errorf("Error Writing to client: ", err.Error())
+		}
+		return nil
+	}
 	list, ok := mapValue.(List)
 	if !ok {
 		return fmt.Errorf("Cannot access map key with invalid type")
