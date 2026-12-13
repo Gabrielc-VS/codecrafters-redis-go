@@ -47,7 +47,7 @@ func (Stream) Type() RESPtype    { return RESPstream }
 func (VectorSet) Type() RESPtype { return RESPvectorset }
 
 var Map = make(map[string]RedisValue)
-var mapMutex sync.RWMutex
+var mapMutex sync.Mutex
 
 func WriteToMap(key string, value RedisValue) {
 	mapMutex.Lock()
@@ -56,8 +56,8 @@ func WriteToMap(key string, value RedisValue) {
 }
 
 func ReadFromMap(key string) (RedisValue, bool) {
-	mapMutex.RLock()
-	defer mapMutex.RUnlock()
+	mapMutex.Lock()
+	defer mapMutex.Unlock()
 	val, ok := Map[key]
 	return val, ok
 }
