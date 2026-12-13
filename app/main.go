@@ -23,9 +23,9 @@ func handleConnection(conn net.Conn) {
 		// fmt.Printf("buffer: %s\n", string(buffer))
 
 		pos := 0
-		array, ok := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})), &pos)
-		if !ok {
-			fmt.Println("Parser Error")
+		array, err := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})), &pos)
+		if err != nil {
+			fmt.Println("Parser error: ", err.Error())
 			continue
 		}
 
@@ -39,6 +39,10 @@ func handleConnection(conn net.Conn) {
 
 		err = HandleCommand(conn, array)
 		if err != nil {
+			_, err := conn.Write(EncodeSimpleError(err.Error()))
+			if err != nil {
+				fmt.Println("Error Writing to client: ", err.Error())
+			}
 			fmt.Println("Command error: ", err.Error())
 		}
 	}
