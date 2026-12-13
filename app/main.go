@@ -39,11 +39,11 @@ func handleConnection(conn net.Conn) {
 
 		err = HandleCommand(conn, array)
 		if err != nil {
+			fmt.Println("Command error: ", err.Error())
 			_, err := conn.Write(EncodeSimpleError(err.Error()))
 			if err != nil {
 				fmt.Println("Error Writing to client: ", err.Error())
 			}
-			fmt.Println("Command error: ", err.Error())
 		}
 	}
 }

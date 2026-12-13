@@ -35,7 +35,10 @@ type List []string
 type Set map[string]struct{}
 type ZSet struct{}
 type Hash struct{}
-type Stream struct{}
+
+type StreamEntry map[any]any
+type Stream map[string]StreamEntry
+
 type VectorSet struct{}
 
 func (String) Type() RESPtype    { return RESPstring }
@@ -47,7 +50,7 @@ func (Stream) Type() RESPtype    { return RESPstream }
 func (VectorSet) Type() RESPtype { return RESPvectorset }
 
 var Map = make(map[string]RedisValue)
-var mapMutex sync.Mutex
+var mapMutex sync.Mutex //don't do RWLock for BLPOP
 
 func WriteToMap(key string, value RedisValue) {
 	mapMutex.Lock()

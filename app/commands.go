@@ -90,6 +90,14 @@ func HandleCommand(conn net.Conn, array []any) error {
 		}
 		break
 
+	case "XADD":
+		err = xadd(conn, array)
+		err = typeCommand(conn, array)
+		if err != nil {
+			return fmt.Errorf("ERROR XADD-ing: ", err.Error())
+		}
+		break
+
 	default:
 		return fmt.Errorf("Unknown command")
 	}
