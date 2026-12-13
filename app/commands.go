@@ -5,8 +5,6 @@ import (
 	"net"
 )
 
-var Map = make(map[string]RedisValue)
-
 func HandleCommand(conn net.Conn, array []any) error {
 	command, ok := array[0].(string)
 	if !ok {

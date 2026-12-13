@@ -66,7 +66,7 @@ func set(conn net.Conn, array []any) error {
 		value.expire = &expire
 	}
 
-	Map[key] = value
+	WriteToMap(key, value)
 
 	_, err := conn.Write(EncodeSimpleString("OK"))
 	if err != nil {
@@ -87,7 +87,8 @@ func get(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 2nd argument type, must be string")
 	}
 
-	value, ok := Map[key].(String) //either couldn't find or invalid type, either way return NULL Bulk
+	mapValue, ok := ReadFromMap(key)
+	value, ok := mapValue.(String) //either couldn't find or invalid type, either way return NULL Bulk
 	if !ok {                       //couldn't find key
 		_, err := conn.Write([]byte(NULLBULKSTRING))
 		if err != nil {
@@ -137,11 +138,11 @@ func rpush(conn net.Conn, array []any) error {
 		stringArray = append(stringArray, valueString)
 	}
 
-	mapValue, ok := Map[key]
+	mapValue, ok := ReadFromMap(key)
 	length := 0
 	if !ok { //key doesnt exist
 		length = len(stringArray)
-		Map[key] = List(stringArray)
+		WriteToMap(key, List(stringArray))
 	} else {
 		value, ok := mapValue.(List)
 		if !ok { //key is not of correct type
@@ -149,7 +150,7 @@ func rpush(conn net.Conn, array []any) error {
 		}
 		value = append(value, stringArray...)
 		length = len(value)
-		Map[key] = value
+		WriteToMap(key, value)
 	}
 
 	_, err := conn.Write(EncodeRESPint(int64(length)))
@@ -180,11 +181,11 @@ func lpush(conn net.Conn, array []any) error {
 		stringArray = append(stringArray, valueString)
 	}
 
-	mapValue, ok := Map[key]
+	mapValue, ok := ReadFromMap(key)
 	length := 0
 	if !ok {
 		length = len(stringArray)
-		Map[key] = List(stringArray)
+		WriteToMap(key, List(stringArray))
 	} else {
 		value, ok := mapValue.(List)
 		if !ok {
@@ -192,7 +193,7 @@ func lpush(conn net.Conn, array []any) error {
 		}
 		value = append(stringArray, value...)
 		length = len(value)
-		Map[key] = value
+		WriteToMap(key, value)
 	}
 
 	_, err := conn.Write(EncodeRESPint(int64(length)))
@@ -223,7 +224,7 @@ func lrange(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 4th argument type, must be string")
 	}
 
-	mapValue, ok := Map[key] //if no list exist then returns 0 value of type
+	mapValue, ok := ReadFromMap(key)
 	if !ok {
 		_, err := conn.Write(EncodeRESParray([]any{}))
 		if err != nil {
@@ -291,7 +292,8 @@ func llen(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 2nd argument type, must be string")
 	}
 
-	list, ok := Map[key].(List)
+	mapValue, ok := ReadFromMap(key)
+	list, ok := mapValue.(List)
 	length := len(list) //can len(nil) = 0
 
 	_, err := conn.Write(EncodeRESPint(int64(length)))
@@ -312,7 +314,7 @@ func lpop(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 2nd argument type, must be string")
 	}
 
-	mapValue, ok := Map[key]
+	mapValue, ok := ReadFromMap(key)
 	list, ok := mapValue.(List)
 
 	if len(array) == 3 {
@@ -343,7 +345,7 @@ func lpop(conn net.Conn, array []any) error {
 			valueArray[i] = list[i]
 		}
 
-		Map[key] = slices.Delete(list, 0, numPops)
+		WriteToMap(key, slices.Delete(list, 0, numPops))
 
 		_, err = conn.Write(EncodeRESParray(valueArray))
 		if err != nil {
@@ -363,7 +365,7 @@ func lpop(conn net.Conn, array []any) error {
 	}
 
 	value = list[0]
-	Map[key] = slices.Delete(list, 0, 1)
+	WriteToMap(key, slices.Delete(list, 0, 1))
 
 	_, err := conn.Write(EncodeBulkString(value))
 	if err != nil {
@@ -396,10 +398,11 @@ func blpop(conn net.Conn, array []any) error {
 	expireTime := start.Add(time.Duration(timeoutSeconds * float64(time.Second)))
 
 	for !time.Now().After(expireTime) || timeoutSeconds == 0 {
-		list, ok := Map[key].(List)
+		mapValue, ok := ReadFromMap(key)
+		list, ok := mapValue.(List)
 		if ok && len(list) != 0 {
 			value := list[0]
-			Map[key] = slices.Delete(list, 0, 1)
+			WriteToMap(key, slices.Delete(list, 0, 1))
 
 			_, err := conn.Write(EncodeRESParray([]any{key, value}))
 			if err != nil {

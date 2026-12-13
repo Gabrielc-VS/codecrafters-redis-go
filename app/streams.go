@@ -15,7 +15,7 @@ func typeCommand(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 2nd argument type, must be string")
 	}
 
-	value, ok := Map[key]
+	value, ok := ReadFromMap(key)
 	if !ok {
 		_, err := conn.Write(EncodeSimpleString("none"))
 		if err != nil {

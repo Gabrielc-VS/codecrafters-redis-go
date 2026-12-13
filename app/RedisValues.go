@@ -1,6 +1,9 @@
 package main
 
-import "time"
+import (
+	"sync"
+	"time"
+)
 
 type RESPtype int
 
@@ -42,3 +45,19 @@ func (ZSet) Type() RESPtype      { return RESPzset }
 func (Hash) Type() RESPtype      { return RESPhash }
 func (Stream) Type() RESPtype    { return RESPstream }
 func (VectorSet) Type() RESPtype { return RESPvectorset }
+
+var Map = make(map[string]RedisValue)
+var mapMutex sync.RWMutex
+
+func WriteToMap(key string, value RedisValue) {
+	mapMutex.Lock()
+	defer mapMutex.Unlock()
+	Map[key] = value
+}
+
+func ReadFromMap(key string) (RedisValue, bool) {
+	mapMutex.RLock()
+	defer mapMutex.Unlock()
+	val, ok := Map[key]
+	return val, ok
+}
