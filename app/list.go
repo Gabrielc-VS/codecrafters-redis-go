@@ -389,8 +389,8 @@ func blpop(conn net.Conn, array []any) error {
 	expireTime := start.Add(time.Duration(timeoutSeconds * float64(time.Second)))
 
 	for !time.Now().After(expireTime) || timeoutSeconds == 0 {
-		list := Map[key].(List)
-		if len(list) != 0 {
+		list, ok := Map[key].(List)
+		if ok && len(list) != 0 {
 			value := list[0]
 			Map[key] = slices.Delete(list, 0, 1)
 
