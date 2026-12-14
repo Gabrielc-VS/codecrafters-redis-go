@@ -52,13 +52,13 @@ func xadd(conn net.Conn, array []any) error {
 		return fmt.Errorf("Error extracting millisecondsTime or sequenceNumber from entryID")
 	}
 
+	//validate entryID
+	if millisecondsTime <= 0 || sequenceNumber <= 0 {
+		return fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
+	}
+
 	mapValue, ok := ReadFromMap(key)
 	if !ok { //couldn't find so will initialize to stream
-
-		//validate entryID
-		if millisecondsTime <= 0 || sequenceNumber <= 0 {
-			return fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
-		}
 		mapValue = make(Stream)
 	}
 
