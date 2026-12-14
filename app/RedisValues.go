@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -36,8 +39,13 @@ type Set map[string]struct{}
 type ZSet struct{}
 type Hash struct{}
 
-type StreamEntry map[string]string
-type Stream map[string]StreamEntry
+type Stream struct {
+	Entries []StreamEntry
+}
+type StreamEntry struct {
+	id     string
+	fields map[string]string
+}
 
 type VectorSet struct{}
 
@@ -63,4 +71,98 @@ func ReadFromMap(key string) (RedisValue, bool) {
 	defer mapMutex.Unlock()
 	val, ok := Map[key]
 	return val, ok
+}
+
+func determineGenerationMethod(entryIDString string) (ms, seq uint64, autoMs, autoSeq bool, err error) {
+	if entryIDString == "*" {
+		return 0, 0, true, true, nil
+	}
+
+	msStr, seqStr, ok := strings.Cut(entryIDString, "-")
+	if !ok {
+		return 0, 0, false, false, fmt.Errorf("Invalid EntryID format")
+	}
+
+	ms, seq, autoMs, autoSeq = 0, 0, false, false
+	if msStr == "*" {
+		autoMs = true
+	} else {
+		ms, err = strconv.ParseUint(msStr, 10, 64)
+		if err != nil {
+			return 0, -0, false, false, err
+		}
+	}
+
+	if seqStr == "*" {
+		autoSeq = true
+	} else {
+		seq, err = strconv.ParseUint(seqStr, 10, 64)
+		if err != nil {
+			return 0, 0, false, false, err
+		}
+	}
+
+	if autoSeq && ms == 0 { //edge case
+		seq = 1
+	}
+
+	return ms, seq, autoMs, autoSeq, nil
+}
+
+func generateEntryID(ms, seq uint64, autoMs, autoSeq bool, stream Stream) (string, error) {
+	if stream.Entries == nil || len(stream.Entries) == 0 {
+		fmt.Println("Entries nil or empty")
+		if ms == 0 && seq == 0 {
+			return "", fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
+		}
+		return fmt.Sprintf("%d-%d", ms, seq), nil
+	}
+
+	lastMsStr, lastSeqStr, ok := strings.Cut(stream.Entries[len(stream.Entries)-1].id, "-")
+	lastMs, err := strconv.ParseUint(lastMsStr, 10, 64)
+	if err != nil {
+		return "", err
+	}
+	lastSeq, err := strconv.ParseUint(lastSeqStr, 10, 64)
+	if err != nil {
+		return "", err
+	}
+
+	fmt.Printf("lastMs: %d\n", lastMs)
+	fmt.Printf("lastSeq: %d\n", lastSeq)
+
+	if !ok {
+		return "", fmt.Errorf("Invalid EntryID format")
+	}
+
+	if autoMs {
+		ms = uint64(time.Now().UnixMilli())
+	}
+
+	if autoSeq {
+		if ms == lastMs {
+			seq = lastSeq + 1
+		} else {
+			if ms == 0 {
+				seq = 1
+			} else {
+				seq = 0
+			}
+		}
+	}
+
+	//validation
+	if lastMs == ms && seq == 0 {
+		return "", fmt.Errorf("Invalid EntryID format")
+	}
+
+	if ms == 0 && seq == 0 {
+		return "", fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
+	}
+
+	if ms < lastMs || (ms == lastMs && seq <= lastSeq) {
+		return "", fmt.Errorf("ERR The ID specified in XADD is equal or smaller than the target stream top item")
+	}
+
+	return fmt.Sprintf("%d-%d", ms, seq), nil
 }
