@@ -53,7 +53,7 @@ func xadd(conn net.Conn, array []any) error {
 	}
 
 	//validate entryID
-	if millisecondsTime <= 0 || sequenceNumber <= 0 {
+	if millisecondsTime <= 0 && sequenceNumber <= 0 {
 		return fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
 	}
 
