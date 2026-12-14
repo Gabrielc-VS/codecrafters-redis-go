@@ -16,77 +16,77 @@ func HandleCommand(conn net.Conn, array []any) error {
 	case "PING":
 		err = ping(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error PING-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "ECHO":
 		err = echo(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error ECHO-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "SET":
 		err = set(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error SET-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "GET":
 		err = get(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error GET-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "RPUSH":
 		err = rpush(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error RPUSH-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "LPUSH":
 		err = lpush(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error LPUSH-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "LRANGE":
 		err = lrange(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error LRANGE-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "LLEN":
 		err = llen(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error LLEN-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "LPOP":
 		err = lpop(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error LPOP-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "BLPOP":
 		err = blpop(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error BLPOP-ing: ", err.Error())
+			return err
 		}
 		break
 
 	case "TYPE":
 		err = typeCommand(conn, array)
 		if err != nil {
-			return fmt.Errorf("Error TYPE-ing: ", err.Error())
+			return err
 		}
 		break
 
