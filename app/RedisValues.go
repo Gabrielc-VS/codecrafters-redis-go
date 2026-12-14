@@ -36,7 +36,7 @@ type Set map[string]struct{}
 type ZSet struct{}
 type Hash struct{}
 
-type StreamEntry map[any]any
+type StreamEntry map[string]string
 type Stream map[string]StreamEntry
 
 type VectorSet struct{}

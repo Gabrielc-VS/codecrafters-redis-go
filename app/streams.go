@@ -47,15 +47,29 @@ func xadd(conn net.Conn, array []any) error {
 	}
 
 	mapValue, ok := ReadFromMap(key)
+	if !ok { //couldn't find so will initialize to stream
+		mapValue = make(Stream)
+	}
+
 	stream, ok := mapValue.(Stream)
 	if !ok {
 		return fmt.Errorf("Cannot write to map key with invalid type")
 	}
 
 	for i := 3; i < len(array); i += 2 {
-		entryKey := array[i]
-		entryValue := array[i+1]
+		entryKey, ok := array[i].(string)
+		if !ok {
+			return fmt.Errorf("Invalid entry key type, must be string")
+		}
 
+		entryValue, ok := array[i+1].(string)
+		if !ok {
+			return fmt.Errorf("Invalid entry value type, must be string")
+		}
+
+		if stream[entryID] == nil {
+			stream[entryID] = make(StreamEntry)
+		}
 		stream[entryID][entryKey] = entryValue
 	}
 
