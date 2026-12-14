@@ -46,14 +46,41 @@ func xadd(conn net.Conn, array []any) error {
 		return fmt.Errorf("Invalid 3rd argument type, must be string")
 	}
 
+	var millisecondsTime, sequenceNumber int
+	_, err := fmt.Sscanf(entryID, "%d-%d", &millisecondsTime, &sequenceNumber)
+	if err != nil {
+		return fmt.Errorf("Error extracting millisecondsTime or sequenceNumber from entryID")
+	}
+
 	mapValue, ok := ReadFromMap(key)
 	if !ok { //couldn't find so will initialize to stream
+		//validate entryID
+		if millisecondsTime <= 0 || sequenceNumber <= 0 {
+			return fmt.Errorf("Invalid EntryID format")
+		}
 		mapValue = make(Stream)
 	}
 
 	stream, ok := mapValue.(Stream)
 	if !ok {
 		return fmt.Errorf("Cannot write to map key with invalid type")
+	}
+
+	for key := range stream {
+		var keyMilliseconds, keySequenceNumber int
+		_, err := fmt.Sscanf(key, "%d-%d", &keyMilliseconds, &keySequenceNumber)
+		if err != nil {
+			return fmt.Errorf("Error extracting milliseconds or sequenceNumber from validation entryID")
+		}
+
+		if millisecondsTime < keyMilliseconds {
+			return fmt.Errorf("Invalid EntryID format")
+		} else if millisecondsTime == keyMilliseconds {
+			if sequenceNumber <= keySequenceNumber {
+				return fmt.Errorf("Invalid EntryID format")
+			}
+		}
+
 	}
 
 	for i := 3; i < len(array); i += 2 {
@@ -75,7 +102,7 @@ func xadd(conn net.Conn, array []any) error {
 
 	WriteToMap(key, stream)
 
-	_, err := conn.Write(EncodeBulkString(entryID))
+	_, err = conn.Write(EncodeBulkString(entryID))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
