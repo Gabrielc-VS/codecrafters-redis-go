@@ -77,7 +77,7 @@ func xadd(conn net.Conn, array []any) error {
 			return fmt.Errorf("Invalid EntryID format")
 		} else if millisecondsTime == keyMilliseconds {
 			if sequenceNumber <= keySequenceNumber {
-				return fmt.Errorf("Invalid EntryID format")
+				return fmt.Errorf("ERR The ID specified in XADD is equal or smaller than the target stream top item")
 			}
 		}
 

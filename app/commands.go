@@ -93,7 +93,7 @@ func HandleCommand(conn net.Conn, array []any) error {
 	case "XADD":
 		err = xadd(conn, array)
 		if err != nil {
-			return fmt.Errorf("ERROR XADD-ing: ", err.Error())
+			return err
 		}
 		break
 
