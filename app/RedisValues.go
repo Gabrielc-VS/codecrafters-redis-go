@@ -111,7 +111,10 @@ func determineGenerationMethod(entryIDString string) (ms, seq uint64, autoMs, au
 
 func generateEntryID(ms, seq uint64, autoMs, autoSeq bool, stream Stream) (string, error) {
 	if stream.Entries == nil || len(stream.Entries) == 0 {
-		fmt.Println("Entries nil or empty")
+		if autoMs {
+			ms = uint64(time.Now().UnixMilli())
+		}
+
 		if ms == 0 && seq == 0 {
 			return "", fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
 		}
