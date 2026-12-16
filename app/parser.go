@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 )
 
 const NULLBULKSTRING = "$-1\r\n"
@@ -40,6 +41,13 @@ func EncodeRESParray(input []any) []byte {
 			appendValue = EncodeRESPint(int64(value))
 			break
 
+		case []any:
+			for i, v := range value {
+				fmt.Printf("Encoding %d %v\n", i, v)
+			}
+			appendValue = EncodeRESParray(value)
+			break
+
 		default:
 			appendValue = []byte(NULLBULKSTRING)
 			break
@@ -55,171 +63,53 @@ func EncodeSimpleError(input string) []byte {
 	return []byte(fmt.Sprintf("-%s\r\n", input))
 }
 
-func getNumFromString(input string, pos *int) int {
-	num := 0
-	sign := 1
-	for *pos < len(input) && input[*pos] != '\r' && input[*pos] != '\n' {
-		if input[*pos] == '-' || input[*pos] == '+' {
-			if input[*pos] == '-' {
-				sign = -1
-			}
-			*pos++
-		}
-		num *= 10
-		num += int(input[*pos] - '0')
-		(*pos)++
-	}
-
-	return sign * num
-}
-
-func RESP_Parser(input string, pos *int) (output []any, err error) {
-	if input[*pos] != '*' {
+// I only saw now that input will always be array of bulk strings
+func RESP_Parser(input string) (output []string, err error) {
+	if input[0] != '*' {
 		return nil, fmt.Errorf("Invalid RESP array")
 	}
 
-	*pos++
-	size := getNumFromString(input, pos)
-	if size < 0 {
-		return nil, nil //nil array
+	pos := 1
+	for pos < len(input) && input[pos] >= '0' && input[pos] <= '9' {
+		pos++
 	}
-	output = make([]any, size)
 
-	array_pos := 0
-	for *pos < len(input) && array_pos < size {
-		switch input[*pos] {
+	size, err := strconv.Atoi(input[1:pos])
+	if err != nil {
+		return nil, err
+	}
+	output = make([]string, size)
+
+	arrayPos := 0
+	for i := pos; i < len(input) && arrayPos < size; i++ {
+		switch input[i] {
 		case '\r':
-			*pos++
 			continue
 		case '\n':
-			*pos++
 			continue
 
-		case '*':
-			value, err := RESP_Parser(input, pos)
-			if err != nil {
-				return nil, err
-			}
-			output[array_pos] = value
-			array_pos++
-			break
 		case '$':
-			value, err := BulkStringParser(input, pos)
-			if err != nil {
-				return nil, err
+			i++
+			start := i
+			for i < len(input) && input[i] >= '0' && input[i] <= '9' {
+				i++
 			}
-			output[array_pos] = value
-			array_pos++
-			break
-		case ':':
-			value, err := RESPintParser(input, pos)
+			stringSize, err := strconv.Atoi(input[start:i])
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("Parser unable to decode String size")
 			}
-			output[array_pos] = value
-			array_pos++
-			break
+			i += 2 //skip \r\n
 
-		case '#':
-			value, err := RESPboolParser(input, pos)
-			if err != nil {
-				return nil, err
-			}
-			output[array_pos] = value
-			array_pos++
-			break
-
-		// case ',':
-		// 	value, err := RESPdoubleParser(input, pos)
-		// 	if err != nil {
-		// 		return nil, err
-		// 	}
-		// 	output[array_pos] = value
-		// 	array_pos++
-		// 	break
+			output[arrayPos] = input[i : i+stringSize]
+			i += stringSize
+			arrayPos++
 
 		default:
-			return nil, fmt.Errorf("Unknown character")
+			fmt.Printf("Unknown Character: %c\n", input[i])
+			return nil, fmt.Errorf("Unknown Character")
 		}
+
 	}
-
 	return output, nil
+
 }
-
-func BulkStringParser(input string, pos *int) (output string, err error) {
-	*pos++ //skip type identifying character
-
-	size := getNumFromString(input, pos)
-	*pos += 2 //skip \r\n
-
-	output = input[*pos : *pos+size]
-	*pos += size
-
-	return output, nil
-}
-
-func RESPintParser(input string, pos *int) (output int, err error) {
-	*pos++
-	output = getNumFromString(input, pos)
-
-	return output, nil
-}
-
-func RESPboolParser(input string, pos *int) (output bool, err error) {
-	*pos++
-	switch input[*pos] {
-	case 't':
-		output = true
-		break
-
-	case 'f':
-		output = false
-		break
-
-	default:
-		return false, fmt.Errorf("Invalid RESP boolean character")
-	}
-
-	return output, nil
-}
-
-// func RESPdoubleParser(input string, pos *int) (output float64, err error) {
-// 	*pos++
-// 	sign := 1
-// 	if input[*pos] == '+' || input[*pos] == '-' {
-// 		if input[*pos] == '-' {
-// 			sign = -1
-// 		}
-// 	}
-
-// 	start := *pos
-// 	for *pos < len(input) && input[*pos] >= '0' && input[*pos] <= '9' {
-// 		*pos++
-// 	}
-// 	integral, err := strconv.Atoi(input[start:*pos])
-// 	if err != nil {
-// 		return 0, err
-// 	}
-
-// 	var fractional int
-// 	if input[*pos] == '.' {
-// 		*pos++
-// 		start = *pos
-// 		for *pos < len(input) && input[*pos] >= '0' && input[*pos] <= '9' {
-// 			*pos++
-// 		}
-// 		fractional, err := strconv.Atoi(input[start:*pos])
-// 	}
-
-// 	return output, nil
-// }
-
-// func RESPbigParser(input string, pos *int) (output int64, err error) {
-
-// 	return output, nil
-// }
-
-// func RESPbigParser(input string, pos *int) (output int64, err error) {
-
-// 	return output, nil
-// }

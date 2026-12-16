@@ -3,17 +3,15 @@ package main
 import (
 	"fmt"
 	"net"
+	"strconv"
 )
 
-func typeCommand(conn net.Conn, array []any) error {
+func typeCommand(conn net.Conn, array []string) error {
 	if len(array) != 2 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
 	value, ok := ReadFromMap(key)
 	if !ok {
@@ -31,36 +29,26 @@ func typeCommand(conn net.Conn, array []any) error {
 	return nil
 }
 
-func xadd(conn net.Conn, array []any) error {
+func xadd(conn net.Conn, array []string) error {
 	if len(array) < 5 || len(array)%2 != 1 { //must be odd for pair values, 3 + n*pairs
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
-	idString, ok := array[2].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 3rd argument type, must be string")
-	}
-
-	ms, seq, autoMs, autoSeq, err := determineGenerationMethod(idString)
+	ms, seq, autoMs, autoSeq, err := determineGenerationMethod(array[2])
 	if err != nil {
 		return err
 	}
 
-	fmt.Printf("Reading key: %s\n", key)
 	mapValue, ok := ReadFromMap(key)
 	if !ok { //couldn't find so will initialize to stream
-		fmt.Println("Couldn't find key, init empty string")
 		mapValue = Stream{}
 	}
 
 	stream, ok := mapValue.(Stream)
 	if !ok {
-		return fmt.Errorf("Cannot write to map key with invalid type")
+		return ErrMapType
 	}
 
 	entryID, err := generateEntryID(ms, seq, autoMs, autoSeq, stream)
@@ -85,26 +73,94 @@ func xadd(conn net.Conn, array []any) error {
 		entry = &newEntry
 	}
 
-	for i := 3; i < len(array); i += 2 {
-		entryKey, ok := array[i].(string)
-		if !ok {
-			return fmt.Errorf("Invalid entry key type, must be string")
-		}
-
-		entryValue, ok := array[i+1].(string)
-		if !ok {
-			return fmt.Errorf("Invalid entry value type, must be string")
-		}
+	for i := 3; i < len(array)-1; i += 2 {
+		entryKey := array[i]
+		entryValue := array[i+1]
 
 		entry.fields[entryKey] = entryValue
 	}
 
-	fmt.Printf("Writing key: %s\n", key)
 	WriteToMap(key, stream)
 
-	_, err = conn.Write(EncodeBulkString(entryID))
+	_, err = conn.Write(EncodeBulkString(entry.id.String()))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
 	return nil
+}
+
+func xrange(conn net.Conn, array []string) error {
+	if len(array) != 4 {
+		return ErrNumArgs
+	}
+
+	key := array[1]
+	startStr := array[2]
+	stopStr := array[3]
+
+	mapValue, ok := ReadFromMap(key)
+	if !ok {
+
+	}
+	stream, ok := mapValue.(Stream)
+	if !ok {
+		fmt.Println("Can't convert to string")
+		_, err := conn.Write(EncodeRESParray([]any{})) //return empty array
+		if err != nil {
+			return fmt.Errorf("Error Writing to client: ", err.Error())
+		}
+		return nil
+	}
+
+	var startMs, startSeq uint64
+	var stopMs, stopSeq uint64
+
+	_, err := fmt.Sscanf(startStr, "%d-%d", &startMs, &startSeq)
+	if err != nil {
+		startMs, err = strconv.ParseUint(startStr, 10, 64)
+		startSeq = 0
+		if err != nil {
+			return ErrArgFormat
+		}
+	}
+
+	_, err = fmt.Sscanf(stopStr, "%d-%d", &stopMs, &stopSeq)
+	if err != nil {
+		stopMs, err = strconv.ParseUint(stopStr, 10, 64)
+		if err != nil {
+			return ErrArgFormat
+		}
+
+		//get last sequence
+		stopSeq = 0
+		for _, entry := range stream.Entries {
+			if entry.id.ms == stopMs {
+				stopSeq = max(stopSeq, entry.id.seq)
+			}
+		}
+	}
+
+	//capture loop
+	outputArray := make([]any, 0)
+	for _, entry := range stream.Entries {
+
+		if (entry.id.ms > startMs && entry.id.ms < stopMs) || (entry.id.ms == startMs && entry.id.seq >= startSeq && entry.id.ms == stopMs && entry.id.seq <= stopSeq) {
+
+			mapArray := make([]any, 0, len(entry.fields)*2)
+			for k, v := range entry.fields {
+				mapArray = append(mapArray, k, v)
+			}
+
+			entryArray := []any{entry.id.String(), mapArray}
+
+			outputArray = append(outputArray, entryArray)
+		}
+	}
+
+	_, err = conn.Write(EncodeRESParray(outputArray))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+	return nil
+
 }

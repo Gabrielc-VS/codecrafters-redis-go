@@ -22,8 +22,7 @@ func handleConnection(conn net.Conn) {
 
 		// fmt.Printf("buffer: %s\n", string(buffer))
 
-		pos := 0
-		array, err := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})), &pos)
+		array, err := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})))
 		if err != nil {
 			fmt.Println("Parser error: ", err.Error())
 			continue
@@ -51,10 +50,10 @@ func handleConnection(conn net.Conn) {
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	// fmt.Println("Logs from your program will appear here!")
-	// pos := 0
-	// array, ok := RESP_Parser("*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n", &pos)
-	// if !ok {
-	// 	fmt.Println("Test parser error")
+	// array, err := RESP_Parser("*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n")
+	// if err != nil {
+	// 	fmt.Println(err.Error())
+	// 	return
 	// }
 
 	// for i := 0; i < len(array); i++ {

@@ -8,23 +8,15 @@ import (
 	"time"
 )
 
-func set(conn net.Conn, array []any) error {
+func set(conn net.Conn, array []string) error {
 	if len(array) != 3 && len(array) != 5 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
-
-	valueString, ok := array[2].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
 	value := String{
-		value:     valueString,
+		value:     array[2],
 		startTime: nil,
 		expire:    nil,
 	}
@@ -32,35 +24,19 @@ func set(conn net.Conn, array []any) error {
 	if len(array) == 5 {
 		now := time.Now()
 		value.startTime = &now
-		expireOption, ok := array[3].(string)
-		if !ok {
-			return fmt.Errorf("Invalid 3nd argument type, must be string")
+		expireOption := array[3]
+
+		expire, err := strconv.ParseInt(array[4], 10, 64)
+		if err != nil {
+			return ErrArgType
 		}
 
-		expire_string, ok := array[4].(string)
-		if !ok {
-			return fmt.Errorf("Invalid 4nd argument type, must be string")
-		}
-
-		var expire int64
-		var err error
-		switch expireOption {
-		case "PX":
-			expire, err = strconv.ParseInt(expire_string, 10, 64) //milliseconds to time
-			if err != nil {
-				return err
+		if expireOption == "PX" || expireOption == "EX" {
+			if expireOption == "EX" {
+				expire *= 1000
 			}
-			break
-		case "EX":
-			expire, err = strconv.ParseInt(expire_string, 10, 64) //seconds to time
-			if err != nil {
-				return err
-			}
-			expire *= 1000
-			break
-
-		default:
-			return fmt.Errorf("Invalid expire option, must be 'PX' or 'EX'")
+		} else {
+			return fmt.Errorf("ERR expire option, must be 'PX' or 'EX'")
 		}
 
 		value.expire = &expire
@@ -76,31 +52,30 @@ func set(conn net.Conn, array []any) error {
 	return nil
 }
 
-func get(conn net.Conn, array []any) error {
+func get(conn net.Conn, array []string) error {
 	now := time.Now()
 	if len(array) != 2 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
 	mapValue, ok := ReadFromMap(key)
-	value, ok := mapValue.(String) //either couldn't find or invalid type, either way return NULL Bulk
-	if !ok {                       //couldn't find key
+	if !ok { //couldn't find key
 		_, err := conn.Write([]byte(NULLBULKSTRING))
 		if err != nil {
 			return fmt.Errorf("Error Writing to client: ", err.Error())
 		}
 		return nil
 	}
+	value, ok := mapValue.(String)
+	if !ok {
+		return ErrMapType
+	}
 
 	if value.startTime != nil && value.expire != nil {
-		fmt.Printf("now: %d\n", now.UnixMilli())
 		expireTime := (*value.startTime).Add(time.Duration(*value.expire) * time.Millisecond)
-		fmt.Printf("expire_time : %d\n", expireTime.UnixMilli())
+
 		if !now.Before(expireTime) {
 			_, err := conn.Write([]byte(NULLBULKSTRING))
 			if err != nil {
@@ -118,37 +93,25 @@ func get(conn net.Conn, array []any) error {
 	return nil
 }
 
-func rpush(conn net.Conn, array []any) error {
+func rpush(conn net.Conn, array []string) error {
 	if len(array) < 3 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
-
-	stringArray := make([]string, 0)
-	for i := 2; i < len(array); i++ {
-		valueString, ok := array[i].(string)
-		if !ok {
-			return fmt.Errorf("Invalid argument type at pos %d, must be string", i)
-		}
-
-		stringArray = append(stringArray, valueString)
-	}
+	key := array[1]
+	values := array[2:]
 
 	mapValue, ok := ReadFromMap(key)
 	length := 0
-	if !ok { //key doesnt exist
-		length = len(stringArray)
-		WriteToMap(key, List(stringArray))
+	if !ok { //key doesn't exist, create new list
+		length = len(values)
+		WriteToMap(key, List(values))
 	} else {
 		value, ok := mapValue.(List)
 		if !ok { //key is not of correct type
-			return fmt.Errorf("Cannot write to map key with invalid type")
+			return ErrMapType
 		}
-		value = append(value, stringArray...)
+		value = append(value, values...)
 		length = len(value)
 		WriteToMap(key, value)
 	}
@@ -161,37 +124,27 @@ func rpush(conn net.Conn, array []any) error {
 	return nil
 }
 
-func lpush(conn net.Conn, array []any) error {
+func lpush(conn net.Conn, array []string) error {
 	if len(array) < 3 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
-	stringArray := make([]string, 0)
-	for i := len(array) - 1; i >= 2; i-- { //lpush inserts in reverse order
-		valueString, ok := array[i].(string)
-		if !ok {
-			return fmt.Errorf("Invalid argument type at pos %d, must be string", i)
-		}
-
-		stringArray = append(stringArray, valueString)
-	}
+	values := array[2:]
+	slices.Reverse(values)
 
 	mapValue, ok := ReadFromMap(key)
 	length := 0
 	if !ok {
-		length = len(stringArray)
-		WriteToMap(key, List(stringArray))
+		length = len(values)
+		WriteToMap(key, List(values))
 	} else {
 		value, ok := mapValue.(List)
 		if !ok {
-			return fmt.Errorf("Cannot write to map key with invalid type")
+			return ErrMapType
 		}
-		value = append(stringArray, value...)
+		value = append(values, value...)
 		length = len(value)
 		WriteToMap(key, value)
 	}
@@ -204,52 +157,38 @@ func lpush(conn net.Conn, array []any) error {
 	return nil
 }
 
-func lrange(conn net.Conn, array []any) error {
+func lrange(conn net.Conn, array []string) error {
 	if len(array) != 4 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
-	startString, ok := array[2].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 3rd argument type, must be string")
+	start, err := strconv.Atoi(array[2])
+	if err != nil {
+		return ErrArgType
 	}
-
-	stopString, ok := array[3].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 4th argument type, must be string")
+	stop, err := strconv.Atoi(array[3])
+	if err != nil {
+		return ErrArgType
 	}
 
 	mapValue, ok := ReadFromMap(key)
-	if !ok {
+	if !ok { //empty array if no list found
 		_, err := conn.Write(EncodeRESParray([]any{}))
 		if err != nil {
 			return fmt.Errorf("Error Writing to client: ", err.Error())
 		}
 		return nil
 	}
+
 	list, ok := mapValue.(List)
 	if !ok {
-		return fmt.Errorf("Cannot access map key with invalid type")
+		return ErrMapType
 	}
-
-	val, err := strconv.ParseInt(startString, 10, 64)
-	if err != nil {
-		return fmt.Errorf("Start argument is invalid number")
-	}
-
-	start := int(val)
-	val, err = strconv.ParseInt(stopString, 10, 64)
-	if err != nil {
-		return fmt.Errorf("Stop argument is invalid number")
-	}
-	stop := int(val)
 	stop = min(stop, len(list)-1)
 
+	//negative index handling
 	if start < 0 {
 		start = max(start+len(list), 0)
 	}
@@ -258,15 +197,10 @@ func lrange(conn net.Conn, array []any) error {
 		stop = max(stop+len(list), 0)
 	}
 
-	fmt.Printf("start: %d\n", start)
-	fmt.Printf("stop: %d\n", stop)
-	if ok {
-
-		if start >= len(list) || start > stop {
-			list = []string{} //make empty
-		} else {
-			list = list[start : stop+1]
-		}
+	if start >= len(list) || start > stop {
+		list = []string{} //make empty
+	} else {
+		list = list[start : stop+1]
 	}
 
 	anyArray := make([]any, len(list))
@@ -282,18 +216,15 @@ func lrange(conn net.Conn, array []any) error {
 	return nil
 }
 
-func llen(conn net.Conn, array []any) error {
+func llen(conn net.Conn, array []string) error {
 	if len(array) != 2 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
-	mapValue, ok := ReadFromMap(key)
-	list, ok := mapValue.(List)
+	mapValue, _ := ReadFromMap(key) //want to return 0 value of redisValue
+	list, _ := mapValue.(List)
 	length := len(list) //can len(nil) = 0
 
 	_, err := conn.Write(EncodeRESPint(int64(length)))
@@ -304,20 +235,17 @@ func llen(conn net.Conn, array []any) error {
 	return nil
 }
 
-func lpop(conn net.Conn, array []any) error {
+func lpop(conn net.Conn, array []string) error {
 	if len(array) != 2 && len(array) != 3 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
 	mapValue, ok := ReadFromMap(key)
 	list, ok := mapValue.(List)
 
-	if len(array) == 3 {
+	if len(array) == 3 { //3 = array
 
 		//this is specific to 3 args
 		if !ok || len(list) == 0 {
@@ -327,17 +255,11 @@ func lpop(conn net.Conn, array []any) error {
 			}
 		}
 
-		numPopsString, ok := array[2].(string)
-		if !ok {
-			return fmt.Errorf("Invalid 3rd argument type, must be string")
-		}
-
-		numPops, err := strconv.Atoi(numPopsString)
+		numPops, err := strconv.Atoi(array[2])
 		if err != nil {
-			return fmt.Errorf("Number of pops must be a valid number")
+			return ErrArgType
 		}
 
-		// fmt.Printf("numpops: %d\n", numPops)
 		numPops = min(numPops, len(list))
 		valueArray := make([]any, numPops)
 
@@ -355,7 +277,6 @@ func lpop(conn net.Conn, array []any) error {
 		return nil
 	}
 
-	value := NULLBULKSTRING
 	if !ok || len(list) == 0 {
 		_, err := conn.Write([]byte(NULLBULKSTRING))
 		if err != nil {
@@ -364,7 +285,7 @@ func lpop(conn net.Conn, array []any) error {
 		return nil
 	}
 
-	value = list[0]
+	value := list[0]
 	WriteToMap(key, slices.Delete(list, 0, 1))
 
 	_, err := conn.Write(EncodeBulkString(value))
@@ -375,26 +296,20 @@ func lpop(conn net.Conn, array []any) error {
 	return nil
 }
 
-func blpop(conn net.Conn, array []any) error {
+func blpop(conn net.Conn, array []string) error {
 	start := time.Now()
+
 	if len(array) != 2 && len(array) != 3 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	key, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
+	key := array[1]
 
-	timeoutString, ok := array[2].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
-
-	timeoutSeconds, err := strconv.ParseFloat(timeoutString, 64)
+	timeoutSeconds, err := strconv.ParseFloat(array[2], 64)
 	if err != nil {
-		return err
+		return ErrArgType
 	}
+
 	expireTime := start.Add(time.Duration(timeoutSeconds * float64(time.Second)))
 
 	for !time.Now().After(expireTime) || timeoutSeconds == 0 {

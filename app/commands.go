@@ -5,11 +5,8 @@ import (
 	"net"
 )
 
-func HandleCommand(conn net.Conn, array []any) error {
-	command, ok := array[0].(string)
-	if !ok {
-		return fmt.Errorf("First argument must be a string")
-	}
+func HandleCommand(conn net.Conn, array []string) error {
+	command := array[0]
 
 	var err error
 	switch command {
@@ -97,6 +94,13 @@ func HandleCommand(conn net.Conn, array []any) error {
 		}
 		break
 
+	case "XRANGE":
+		err = xrange(conn, array)
+		if err != nil {
+			return err
+		}
+		break
+
 	default:
 		return fmt.Errorf("Unknown command")
 	}
@@ -104,7 +108,7 @@ func HandleCommand(conn net.Conn, array []any) error {
 	return nil
 }
 
-func ping(conn net.Conn, array []any) error {
+func ping(conn net.Conn, array []string) error {
 	_, err := conn.Write(EncodeSimpleString("PONG"))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
@@ -112,16 +116,12 @@ func ping(conn net.Conn, array []any) error {
 	return nil
 }
 
-func echo(conn net.Conn, array []any) error {
+func echo(conn net.Conn, array []string) error {
 	if len(array) != 2 {
 		return fmt.Errorf("Invalid No. arguments")
 	}
 
-	word, ok := array[1].(string)
-	if !ok {
-		return fmt.Errorf("Invalid 2nd argument type, must be string")
-	}
-
+	word := array[1]
 	_, err := conn.Write(EncodeBulkString(word))
 	if err != nil {
 		return fmt.Errorf("Error Writing to client: ", err.Error())

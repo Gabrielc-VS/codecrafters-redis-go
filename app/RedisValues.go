@@ -28,6 +28,19 @@ type RedisValue interface {
 	Type() RESPtype
 }
 
+type constError string
+
+func (e constError) Error() string {
+	return string(e)
+}
+
+const ( //Errors
+	ErrNumArgs   = constError("ERR invalid no. arguments")
+	ErrArgType   = constError("ERR invalid argument types")
+	ErrArgFormat = constError("ERR invalid argument formats")
+	ErrMapType   = constError("ERR get cannot access map key of invalid type")
+)
+
 // type definitions
 type String struct {
 	value     string
@@ -43,8 +56,16 @@ type Stream struct {
 	Entries []StreamEntry
 }
 type StreamEntry struct {
-	id     string
+	id     EntryID
 	fields map[string]string
+}
+type EntryID struct {
+	ms  uint64
+	seq uint64
+}
+
+func (e EntryID) String() string {
+	return fmt.Sprintf("%d-%d", e.ms, e.seq)
 }
 
 type VectorSet struct{}
@@ -109,34 +130,20 @@ func determineGenerationMethod(entryIDString string) (ms, seq uint64, autoMs, au
 	return ms, seq, autoMs, autoSeq, nil
 }
 
-func generateEntryID(ms, seq uint64, autoMs, autoSeq bool, stream Stream) (string, error) {
+func generateEntryID(ms, seq uint64, autoMs, autoSeq bool, stream Stream) (EntryID, error) {
 	if stream.Entries == nil || len(stream.Entries) == 0 {
 		if autoMs {
 			ms = uint64(time.Now().UnixMilli())
 		}
 
 		if ms == 0 && seq == 0 {
-			return "", fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
+			return EntryID{}, fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
 		}
-		return fmt.Sprintf("%d-%d", ms, seq), nil
+		return EntryID{ms, seq}, nil
 	}
 
-	lastMsStr, lastSeqStr, ok := strings.Cut(stream.Entries[len(stream.Entries)-1].id, "-")
-	lastMs, err := strconv.ParseUint(lastMsStr, 10, 64)
-	if err != nil {
-		return "", err
-	}
-	lastSeq, err := strconv.ParseUint(lastSeqStr, 10, 64)
-	if err != nil {
-		return "", err
-	}
-
-	fmt.Printf("lastMs: %d\n", lastMs)
-	fmt.Printf("lastSeq: %d\n", lastSeq)
-
-	if !ok {
-		return "", fmt.Errorf("Invalid EntryID format")
-	}
+	last := stream.Entries[len(stream.Entries)-1]
+	lastMs, lastSeq := last.id.ms, last.id.seq
 
 	if autoMs {
 		ms = uint64(time.Now().UnixMilli())
@@ -156,16 +163,16 @@ func generateEntryID(ms, seq uint64, autoMs, autoSeq bool, stream Stream) (strin
 
 	//validation
 	if lastMs == ms && seq == 0 {
-		return "", fmt.Errorf("Invalid EntryID format")
+		return EntryID{}, fmt.Errorf("Invalid EntryID format")
 	}
 
 	if ms == 0 && seq == 0 {
-		return "", fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
+		return EntryID{}, fmt.Errorf("ERR The ID specified in XADD must be greater than 0-0")
 	}
 
 	if ms < lastMs || (ms == lastMs && seq <= lastSeq) {
-		return "", fmt.Errorf("ERR The ID specified in XADD is equal or smaller than the target stream top item")
+		return EntryID{}, fmt.Errorf("ERR The ID specified in XADD is equal or smaller than the target stream top item")
 	}
 
-	return fmt.Sprintf("%d-%d", ms, seq), nil
+	return EntryID{ms, seq}, nil
 }
