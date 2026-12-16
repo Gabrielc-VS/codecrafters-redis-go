@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
-	"strconv"
+	"regexp"
 )
 
 func typeCommand(conn net.Conn, array []string) error {
@@ -89,22 +89,30 @@ func xadd(conn net.Conn, array []string) error {
 	return nil
 }
 
+var (
+	MsAndSeqReg = regexp.MustCompile(`^\d+-\d+$`)
+	MsOnlyReg   = regexp.MustCompile(`^\d+$`)
+)
+
 func xrange(conn net.Conn, array []string) error {
 	if len(array) != 4 {
 		return ErrNumArgs
 	}
 
 	key := array[1]
-	startStr := array[2]
-	stopStr := array[3]
+
+	start, err := parseEntryID(array[2], true)
+	if err != nil {
+		return err
+	}
+
+	stop, err := parseEntryID(array[3], true)
+	if err != nil {
+		return err
+	}
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok {
-
-	}
-	stream, ok := mapValue.(Stream)
-	if !ok {
-		fmt.Println("Can't convert to string")
 		_, err := conn.Write(EncodeRESParray([]any{})) //return empty array
 		if err != nil {
 			return fmt.Errorf("Error Writing to client: ", err.Error())
@@ -112,50 +120,19 @@ func xrange(conn net.Conn, array []string) error {
 		return nil
 	}
 
-	var startMs, startSeq uint64
-	var stopMs, stopSeq uint64
-
-	_, err := fmt.Sscanf(startStr, "%d-%d", &startMs, &startSeq)
-	if err != nil {
-		startMs, err = strconv.ParseUint(startStr, 10, 64)
-		startSeq = 0
-		if err != nil {
-			if startStr == "-" {
-				startMs = stream.Entries[0].id.ms
-				startSeq = stream.Entries[0].id.seq
-			} else {
-				return ErrArgFormat
-			}
-		}
-	}
-
-	_, err = fmt.Sscanf(stopStr, "%d-%d", &stopMs, &stopSeq)
-	if err != nil {
-		stopMs, err = strconv.ParseUint(stopStr, 10, 64)
-		if err != nil {
-			if stopStr == "-" {
-				startMs = stream.Entries[len(stream.Entries)-1].id.ms
-				startSeq = stream.Entries[len(stream.Entries)-1].id.seq
-			} else {
-				return ErrArgFormat
-			}
-		}
-
-		//get last sequence
-		stopSeq = 0
-		for _, entry := range stream.Entries {
-			if entry.id.ms == stopMs {
-				stopSeq = max(stopSeq, entry.id.seq)
-			}
-		}
+	stream, ok := mapValue.(Stream)
+	if !ok {
+		return ErrMapType
 	}
 
 	//capture loop
 	outputArray := make([]any, 0)
 	for _, entry := range stream.Entries {
 
-		if (entry.id.ms > startMs && entry.id.ms < stopMs) || (entry.id.ms == startMs && entry.id.seq >= startSeq && entry.id.ms == stopMs && entry.id.seq <= stopSeq) {
+		startTest := entry.id.ms > start.ms || (entry.id.ms == start.ms && entry.id.seq >= start.seq)
+		stopTest := entry.id.ms < stop.ms || (entry.id.ms == stop.ms && entry.id.seq <= stop.seq)
 
+		if startTest && stopTest {
 			mapArray := make([]any, 0, len(entry.fields)*2)
 			for k, v := range entry.fields {
 				mapArray = append(mapArray, k, v)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -66,6 +67,39 @@ type EntryID struct {
 
 func (e EntryID) String() string {
 	return fmt.Sprintf("%d-%d", e.ms, e.seq)
+}
+
+func parseEntryID(input string, isStart bool) (EntryID, error) {
+	switch input {
+	case "-":
+		return EntryID{0, 0}, nil // 0-0 will always be the start
+
+	case "+":
+		return EntryID{math.MaxUint64, math.MaxUint64}, nil
+	}
+
+	msStr, seqStr, hasSeq := strings.Cut(input, "-")
+
+	ms, err := strconv.ParseUint(msStr, 10, 64)
+	if err != nil {
+		return EntryID{}, ErrArgFormat
+	}
+
+	if !hasSeq {
+		if isStart {
+			return EntryID{ms, 0}, nil
+		} else {
+			return EntryID{ms, math.MaxUint64}, nil
+		}
+	}
+
+	seq, err := strconv.ParseUint(seqStr, 10, 64)
+	if err != nil {
+		return EntryID{}, ErrArgFormat
+	}
+
+	return EntryID{ms, seq}, nil
+
 }
 
 type VectorSet struct{}
