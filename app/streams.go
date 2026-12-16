@@ -120,7 +120,12 @@ func xrange(conn net.Conn, array []string) error {
 		startMs, err = strconv.ParseUint(startStr, 10, 64)
 		startSeq = 0
 		if err != nil {
-			return ErrArgFormat
+			if startStr == "-" {
+				startMs = stream.Entries[0].id.ms
+				startSeq = stream.Entries[0].id.seq
+			} else {
+				return ErrArgFormat
+			}
 		}
 	}
 
@@ -128,7 +133,12 @@ func xrange(conn net.Conn, array []string) error {
 	if err != nil {
 		stopMs, err = strconv.ParseUint(stopStr, 10, 64)
 		if err != nil {
-			return ErrArgFormat
+			if stopStr == "-" {
+				startMs = stream.Entries[len(stream.Entries)-1].id.ms
+				startSeq = stream.Entries[len(stream.Entries)-1].id.seq
+			} else {
+				return ErrArgFormat
+			}
 		}
 
 		//get last sequence
