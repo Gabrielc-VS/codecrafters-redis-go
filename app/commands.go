@@ -8,104 +8,69 @@ import (
 func HandleCommand(conn net.Conn, array []string) error {
 	command := array[0]
 
-	var err error
+	var err error = nil
 	switch command {
 	case "PING":
 		err = ping(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "ECHO":
 		err = echo(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "SET":
 		err = set(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "GET":
 		err = get(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "RPUSH":
 		err = rpush(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "LPUSH":
 		err = lpush(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "LRANGE":
 		err = lrange(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "LLEN":
 		err = llen(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "LPOP":
 		err = lpop(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "BLPOP":
 		err = blpop(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "TYPE":
 		err = typeCommand(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "XADD":
 		err = xadd(conn, array)
-		if err != nil {
-			return err
-		}
 		break
 
 	case "XRANGE":
 		err = xrange(conn, array)
-		if err != nil {
-			return err
-		}
+		break
+
+	case "XREAD":
+		err = xread(conn, array)
 		break
 
 	default:
 		return fmt.Errorf("Unknown command")
 	}
 
-	return nil
+	return err
 }
 
 func ping(conn net.Conn, array []string) error {

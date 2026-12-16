@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"strings"
 )
 
 func typeCommand(conn net.Conn, array []string) error {
@@ -101,12 +102,12 @@ func xrange(conn net.Conn, array []string) error {
 
 	key := array[1]
 
-	start, err := parseEntryID(array[2], true)
+	start, err := parseRangeEntryID(array[2], true)
 	if err != nil {
 		return err
 	}
 
-	stop, err := parseEntryID(array[3], true)
+	stop, err := parseRangeEntryID(array[3], true)
 	if err != nil {
 		return err
 	}
@@ -149,5 +150,54 @@ func xrange(conn net.Conn, array []string) error {
 		return fmt.Errorf("Error Writing to client: ", err.Error())
 	}
 	return nil
+}
 
+func xread(conn net.Conn, array []string) error {
+	if len(array) != 4 {
+		return ErrNumArgs
+	}
+	if !strings.EqualFold(array[1], "streams") {
+		return ErrArgFormat
+	}
+
+	key := array[2]
+	id, err := parseEntryID(array[3]) //hope parseEntry applies to this command
+	if err != nil {
+		return err
+	}
+
+	mapValue, ok := ReadFromMap(key)
+	if !ok {
+		_, err := conn.Write(EncodeRESParray([]any{})) //return empty array
+		if err != nil {
+			return fmt.Errorf("Error Writing to client: ", err.Error())
+		}
+		return nil
+	}
+
+	stream, ok := mapValue.(Stream)
+	if !ok {
+		return ErrMapType
+	}
+
+	output := []any{}
+	streamArray := []any{key}
+	for _, entry := range stream.Entries {
+		if entry.id.ms > id.ms || (entry.id.ms == id.ms && entry.id.seq > id.seq) {
+			mapArray := make([]any, 0, len(entry.fields)*2)
+			for k, v := range entry.fields {
+				mapArray = append(mapArray, k, v)
+			}
+
+			streamArray = append(streamArray, []any{[]any{entry.id.String(), mapArray}})
+		}
+	}
+
+	output = append(output, streamArray)
+
+	_, err = conn.Write(EncodeRESParray(output))
+	if err != nil {
+		return fmt.Errorf("Error Writing to client: ", err.Error())
+	}
+	return nil
 }
