@@ -166,7 +166,7 @@ func xread(conn net.Conn, array []string) error {
 	output := []any{}
 
 	for i, key := range keys {
-		id := parseEntryID(ids[i])
+		id, err := parseEntryID(ids[i])
 		if err != nil {
 			return err
 		}
