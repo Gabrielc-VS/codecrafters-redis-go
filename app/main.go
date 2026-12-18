@@ -7,11 +7,14 @@ import (
 	"os"
 )
 
+var queueCommands bool = false
+
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
 
 func handleConnection(conn net.Conn) {
+	commands := [][]string{}
 	for {
 		buffer := make([]byte, 1024)
 		_, err := conn.Read(buffer)
@@ -32,17 +35,25 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
-		// for i := 0; i < len(array); i++ {
-		// 	fmt.Printf("array item %d: %v\n", i, array[i])
-		// }
+		if array[0] == "EXEC" {
+			queueCommands = true
+		} else {
+			commands = append(commands, array)
+		}
 
-		output := HandleCommand(conn, array)
-		// fmt.Println("=====Command Output=====")
-		// fmt.Println(output)
-		// fmt.Println("=====Command Output=====")
-		_, err = conn.Write([]byte(output))
-		if err != nil {
-			fmt.Println("Error Writing to client: ", err.Error())
+		if !queueCommands { //execute immediately
+			for _, args := range commands {
+				output := HandleCommand(conn, args)
+				_, err = conn.Write([]byte(output))
+				if err != nil {
+					fmt.Println("Error Writing to client: ", err.Error())
+				}
+			}
+		} else { //don't execute
+			_, err = conn.Write([]byte(EncodeSimpleString("Queued")))
+			if err != nil {
+				fmt.Println("Error Writing to client: ", err.Error())
+			}
 		}
 	}
 }

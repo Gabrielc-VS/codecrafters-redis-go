@@ -53,6 +53,9 @@ func HandleCommand(conn net.Conn, array []string) string {
 	case "INCR":
 		return incr(conn, array)
 
+	case "MULTI":
+		return multi(conn, array)
+
 	default:
 		return EncodeSimpleError("ERR unknown Command")
 	}
