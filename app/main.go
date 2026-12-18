@@ -49,6 +49,12 @@ func handleConnection(conn net.Conn) {
 		}
 
 		if !queueCommands { //execute immediately
+			if commandStack.isEmpty() {
+				_, err := conn.Write([]byte(EncodeRESParray([]any{})))
+				if err != nil {
+					fmt.Println("Error Writing to client: ", err.Error())
+				}
+			}
 			for !commandStack.isEmpty() {
 				args, ok := commandStack.Pop()
 				if !ok {
@@ -56,13 +62,13 @@ func handleConnection(conn net.Conn) {
 				}
 
 				output := HandleCommand(conn, args)
-				_, err = conn.Write([]byte(output))
+				_, err := conn.Write([]byte(output))
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
 				}
 			}
 		} else { //don't execute
-			_, err = conn.Write([]byte(EncodeSimpleString("Queued")))
+			_, err := conn.Write([]byte(EncodeSimpleString("Queued")))
 			if err != nil {
 				fmt.Println("Error Writing to client: ", err.Error())
 			}
