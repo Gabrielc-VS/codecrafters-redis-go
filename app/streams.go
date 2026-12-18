@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 )
 
-func typeCommand(conn net.Conn, array []string) error {
+func typeCommand(conn net.Conn, array []string) string {
 	if len(array) != 2 {
 		return ErrNumArgs
 	}
@@ -16,21 +18,12 @@ func typeCommand(conn net.Conn, array []string) error {
 
 	value, ok := ReadFromMap(key)
 	if !ok {
-		_, err := conn.Write(EncodeSimpleString("none"))
-		if err != nil {
-			return fmt.Errorf("Error Writing to client: ", err.Error())
-		}
-		return nil
+		return EncodeSimpleString("none")
 	}
-
-	_, err := conn.Write(EncodeSimpleString(value.Type().String()))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-	return nil
+	return EncodeSimpleString(value.Type().String())
 }
 
-func xadd(conn net.Conn, array []string) error {
+func xadd(conn net.Conn, array []string) string {
 	if len(array) < 5 || len(array)%2 != 1 { //must be odd for pair values, 3 + n*pairs
 		return ErrNumArgs
 	}
@@ -39,7 +32,7 @@ func xadd(conn net.Conn, array []string) error {
 
 	ms, seq, autoMs, autoSeq, err := determineGenerationMethod(array[2])
 	if err != nil {
-		return err
+		return EncodeSimpleError(err.Error())
 	}
 
 	mapValue, ok := ReadFromMap(key)
@@ -54,7 +47,7 @@ func xadd(conn net.Conn, array []string) error {
 
 	entryID, err := generateEntryID(ms, seq, autoMs, autoSeq, stream)
 	if err != nil {
-		return err
+		return EncodeSimpleError(err.Error())
 	}
 
 	var entry *StreamEntry
@@ -82,12 +75,7 @@ func xadd(conn net.Conn, array []string) error {
 	}
 
 	WriteToMap(key, stream)
-
-	_, err = conn.Write(EncodeBulkString(entry.id.String()))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-	return nil
+	return EncodeBulkString(entry.id.String())
 }
 
 var (
@@ -95,7 +83,7 @@ var (
 	MsOnlyReg   = regexp.MustCompile(`^\d+$`)
 )
 
-func xrange(conn net.Conn, array []string) error {
+func xrange(conn net.Conn, array []string) string {
 	if len(array) != 4 {
 		return ErrNumArgs
 	}
@@ -104,21 +92,17 @@ func xrange(conn net.Conn, array []string) error {
 
 	start, err := parseRangeEntryID(array[2], true)
 	if err != nil {
-		return err
+		return EncodeSimpleError(err.Error())
 	}
 
 	stop, err := parseRangeEntryID(array[3], true)
 	if err != nil {
-		return err
+		return EncodeSimpleError(err.Error())
 	}
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok {
-		_, err := conn.Write(EncodeRESParray([]any{})) //return empty array
-		if err != nil {
-			return fmt.Errorf("Error Writing to client: ", err.Error())
-		}
-		return nil
+		return EncodeRESParray([]any{})
 	}
 
 	stream, ok := mapValue.(Stream)
@@ -145,65 +129,99 @@ func xrange(conn net.Conn, array []string) error {
 		}
 	}
 
-	_, err = conn.Write(EncodeRESParray(outputArray))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-	return nil
+	return EncodeRESParray(outputArray)
 }
 
-func xread(conn net.Conn, array []string) error {
+func xread(conn net.Conn, array []string) string {
+	now := time.Now()
+
 	if len(array) < 4 {
 		return ErrNumArgs
 	}
-	if !strings.EqualFold(array[1], "streams") {
+
+	switch {
+	case strings.EqualFold(array[1], "block"):
+
+		ms, err := strconv.ParseUint(array[2], 10, 64)
+		if err != nil {
+			return ErrArgType
+		}
+		fmt.Printf("ms: %d\n", ms)
+
+		timeout := now.Add(time.Duration(ms) * time.Millisecond)
+
+		count := (len(array) - 4) / 2
+		keys, ids := array[4:4+count], array[4+count:]
+
+		for timeout.After(time.Now()) {
+			output, err := xreadStreams(keys, ids)
+			if err != nil {
+				return EncodeSimpleError(err.Error())
+			}
+			if len(output) == 0 {
+				continue
+			}
+			return EncodeRESParray(output)
+		}
+
+		return NULLRESPARRAY
+
+	case strings.EqualFold(array[1], "streams"):
+		count := (len(array) - 2) / 2
+		keys, ids := array[2:2+count], array[2+count:]
+
+		output, err := xreadStreams(keys, ids)
+		if err != nil {
+			return EncodeSimpleError(err.Error())
+		}
+
+		return EncodeRESParray(output)
+
+	default:
 		return ErrArgFormat
 	}
 
-	count := (len(array) - 2) / 2
-	keys, ids := array[2:2+count], array[2+count:]
+}
+
+func xreadStreams(keys, ids []string) ([]any, error) {
 
 	output := []any{}
-
 	for i, key := range keys {
 		id, err := parseEntryID(ids[i])
 		if err != nil {
-			return err
+			continue
 		}
 
 		mapValue, ok := ReadFromMap(key)
 		if !ok {
-			_, err := conn.Write(EncodeRESParray([]any{})) //return empty array
-			if err != nil {
-				return fmt.Errorf("Error Writing to client: ", err.Error())
-			}
-			return nil
+			continue
 		}
 
 		stream, ok := mapValue.(Stream)
 		if !ok {
-			return ErrMapType
+			continue
 		}
 
-		streamArray := []any{key}
+		entryArray := make([]any, 0)
 		for _, entry := range stream.Entries {
-			if entry.id.ms > id.ms || (entry.id.ms == id.ms && entry.id.seq > id.seq) {
-				mapArray := make([]any, 0, len(entry.fields)*2)
-				for k, v := range entry.fields {
-					mapArray = append(mapArray, k, v)
-				}
-
-				streamArray = append(streamArray, []any{[]any{entry.id.String(), mapArray}})
+			if entry.id.ms < id.ms || (entry.id.ms == id.ms && entry.id.seq <= id.seq) {
+				continue
 			}
+
+			mapArray := make([]any, 0, len(entry.fields)*2)
+			for k, v := range entry.fields {
+				mapArray = append(mapArray, k, v)
+			}
+
+			entryArray = append(entryArray, []any{entry.id.String(), mapArray})
 		}
 
-		output = append(output, streamArray)
+		if len(entryArray) == 0 {
+			continue
+		}
 
+		output = append(output, []any{key, entryArray})
 	}
 
-	_, err := conn.Write(EncodeRESParray(output))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-	return nil
+	return output, nil
 }

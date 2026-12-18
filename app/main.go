@@ -36,13 +36,13 @@ func handleConnection(conn net.Conn) {
 		// 	fmt.Printf("array item %d: %v\n", i, array[i])
 		// }
 
-		err = HandleCommand(conn, array)
+		output := HandleCommand(conn, array)
+		fmt.Println("=====Command Output=====")
+		fmt.Println(output)
+		fmt.Println("=====Command Output=====")
+		_, err = conn.Write([]byte(output))
 		if err != nil {
-			fmt.Println(err.Error())
-			_, err := conn.Write(EncodeSimpleError(err.Error()))
-			if err != nil {
-				fmt.Println("Error Writing to client: ", err.Error())
-			}
+			fmt.Println("Error Writing to client: ", err.Error())
 		}
 	}
 }

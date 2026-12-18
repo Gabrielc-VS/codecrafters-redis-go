@@ -36,10 +36,10 @@ func (e constError) Error() string {
 }
 
 const ( //Errors
-	ErrNumArgs   = constError("ERR invalid no. arguments")
-	ErrArgType   = constError("ERR invalid argument types")
-	ErrArgFormat = constError("ERR invalid argument formats")
-	ErrMapType   = constError("ERR get cannot access map key of invalid type")
+	ErrNumArgs   = "-ERR invalid no. arguments\r\n"
+	ErrArgType   = "-ERR invalid argument types\r\n"
+	ErrArgFormat = "-ERR invalid argument formats\r\n"
+	ErrMapType   = "-ERR get cannot access map key of invalid type\r\n"
 )
 
 // type definitions
@@ -72,17 +72,17 @@ func (e EntryID) String() string {
 func parseEntryID(input string) (EntryID, error) {
 	msStr, seqStr, ok := strings.Cut(input, "-")
 	if !ok {
-		return EntryID{}, ErrArgFormat
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
 	}
 
 	ms, err := strconv.ParseUint(msStr, 10, 64)
 	if err != nil {
-		return EntryID{}, ErrArgFormat
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
 	}
 
 	seq, err := strconv.ParseUint(seqStr, 10, 64)
 	if err != nil {
-		return EntryID{}, ErrArgFormat
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
 	}
 
 	return EntryID{ms, seq}, nil
@@ -101,7 +101,7 @@ func parseRangeEntryID(input string, isStart bool) (EntryID, error) {
 
 	ms, err := strconv.ParseUint(msStr, 10, 64)
 	if err != nil {
-		return EntryID{}, ErrArgFormat
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
 	}
 
 	if !hasSeq {
@@ -114,7 +114,7 @@ func parseRangeEntryID(input string, isStart bool) (EntryID, error) {
 
 	seq, err := strconv.ParseUint(seqStr, 10, 64)
 	if err != nil {
-		return EntryID{}, ErrArgFormat
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
 	}
 
 	return EntryID{ms, seq}, nil

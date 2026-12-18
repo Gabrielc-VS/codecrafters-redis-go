@@ -1,18 +1,16 @@
 package main
 
 import (
-	"fmt"
 	"net"
 	"slices"
 	"strconv"
 	"time"
 )
 
-func set(conn net.Conn, array []string) error {
+func set(conn net.Conn, array []string) string {
 	if len(array) != 3 && len(array) != 5 {
 		return ErrNumArgs
 	}
-
 	key := array[1]
 
 	value := String{
@@ -36,23 +34,17 @@ func set(conn net.Conn, array []string) error {
 				expire *= 1000
 			}
 		} else {
-			return fmt.Errorf("ERR expire option, must be 'PX' or 'EX'")
+			return EncodeSimpleError("ERR expire option, must be 'PX' or 'EX'")
 		}
 
 		value.expire = &expire
 	}
 
 	WriteToMap(key, value)
-
-	_, err := conn.Write(EncodeSimpleString("OK"))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return EncodeSimpleString("OK")
 }
 
-func get(conn net.Conn, array []string) error {
+func get(conn net.Conn, array []string) string {
 	now := time.Now()
 	if len(array) != 2 {
 		return ErrNumArgs
@@ -62,12 +54,9 @@ func get(conn net.Conn, array []string) error {
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok { //couldn't find key
-		_, err := conn.Write([]byte(NULLBULKSTRING))
-		if err != nil {
-			return fmt.Errorf("Error Writing to client: ", err.Error())
-		}
-		return nil
+		return NULLBULKSTRING
 	}
+
 	value, ok := mapValue.(String)
 	if !ok {
 		return ErrMapType
@@ -77,23 +66,14 @@ func get(conn net.Conn, array []string) error {
 		expireTime := (*value.startTime).Add(time.Duration(*value.expire) * time.Millisecond)
 
 		if !now.Before(expireTime) {
-			_, err := conn.Write([]byte(NULLBULKSTRING))
-			if err != nil {
-				return fmt.Errorf("Error Writing to client: ", err.Error())
-			}
-			return nil
+			return NULLBULKSTRING
 		}
 	}
 
-	_, err := conn.Write(EncodeBulkString(value.value))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return EncodeBulkString(value.value)
 }
 
-func rpush(conn net.Conn, array []string) error {
+func rpush(conn net.Conn, array []string) string {
 	if len(array) < 3 {
 		return ErrNumArgs
 	}
@@ -116,15 +96,10 @@ func rpush(conn net.Conn, array []string) error {
 		WriteToMap(key, value)
 	}
 
-	_, err := conn.Write(EncodeRESPint(int64(length)))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return EncodeRESPint(int64(length))
 }
 
-func lpush(conn net.Conn, array []string) error {
+func lpush(conn net.Conn, array []string) string {
 	if len(array) < 3 {
 		return ErrNumArgs
 	}
@@ -149,15 +124,10 @@ func lpush(conn net.Conn, array []string) error {
 		WriteToMap(key, value)
 	}
 
-	_, err := conn.Write(EncodeRESPint(int64(length)))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return EncodeRESPint(int64(length))
 }
 
-func lrange(conn net.Conn, array []string) error {
+func lrange(conn net.Conn, array []string) string {
 	if len(array) != 4 {
 		return ErrNumArgs
 	}
@@ -175,11 +145,7 @@ func lrange(conn net.Conn, array []string) error {
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok { //empty array if no list found
-		_, err := conn.Write(EncodeRESParray([]any{}))
-		if err != nil {
-			return fmt.Errorf("Error Writing to client: ", err.Error())
-		}
-		return nil
+		return EncodeRESParray([]any{})
 	}
 
 	list, ok := mapValue.(List)
@@ -208,15 +174,10 @@ func lrange(conn net.Conn, array []string) error {
 		anyArray[i] = s
 	}
 
-	_, err = conn.Write(EncodeRESParray(anyArray))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return EncodeRESParray(anyArray)
 }
 
-func llen(conn net.Conn, array []string) error {
+func llen(conn net.Conn, array []string) string {
 	if len(array) != 2 {
 		return ErrNumArgs
 	}
@@ -227,15 +188,10 @@ func llen(conn net.Conn, array []string) error {
 	list, _ := mapValue.(List)
 	length := len(list) //can len(nil) = 0
 
-	_, err := conn.Write(EncodeRESPint(int64(length)))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return EncodeRESPint(int64(length))
 }
 
-func lpop(conn net.Conn, array []string) error {
+func lpop(conn net.Conn, array []string) string {
 	if len(array) != 2 && len(array) != 3 {
 		return ErrNumArgs
 	}
@@ -249,10 +205,7 @@ func lpop(conn net.Conn, array []string) error {
 
 		//this is specific to 3 args
 		if !ok || len(list) == 0 {
-			_, err := conn.Write([]byte(NULLRESPARRAY))
-			if err != nil {
-				return fmt.Errorf("Error Writing to client: ", err.Error())
-			}
+			return NULLRESPARRAY
 		}
 
 		numPops, err := strconv.Atoi(array[2])
@@ -268,35 +221,19 @@ func lpop(conn net.Conn, array []string) error {
 		}
 
 		WriteToMap(key, slices.Delete(list, 0, numPops))
-
-		_, err = conn.Write(EncodeRESParray(valueArray))
-		if err != nil {
-			return fmt.Errorf("Error Writing to client: ", err.Error())
-		}
-
-		return nil
+		return EncodeRESParray(valueArray)
 	}
 
 	if !ok || len(list) == 0 {
-		_, err := conn.Write([]byte(NULLBULKSTRING))
-		if err != nil {
-			return fmt.Errorf("Error Writing to client: ", err.Error())
-		}
-		return nil
+		return NULLBULKSTRING
 	}
 
 	value := list[0]
 	WriteToMap(key, slices.Delete(list, 0, 1))
-
-	_, err := conn.Write(EncodeBulkString(value))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return EncodeBulkString(value)
 }
 
-func blpop(conn net.Conn, array []string) error {
+func blpop(conn net.Conn, array []string) string {
 	start := time.Now()
 
 	if len(array) != 2 && len(array) != 3 {
@@ -317,20 +254,11 @@ func blpop(conn net.Conn, array []string) error {
 		list, ok := mapValue.(List)
 		if ok && len(list) != 0 {
 			value := list[0]
-			WriteToMap(key, slices.Delete(list, 0, 1))
 
-			_, err := conn.Write(EncodeRESParray([]any{key, value}))
-			if err != nil {
-				return fmt.Errorf("Error Writing to client: ", err.Error())
-			}
-			return nil
+			WriteToMap(key, slices.Delete(list, 0, 1))
+			return EncodeRESParray([]any{key, value})
 		}
 	}
 
-	_, err = conn.Write([]byte(NULLRESPARRAY))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-
-	return nil
+	return NULLRESPARRAY
 }

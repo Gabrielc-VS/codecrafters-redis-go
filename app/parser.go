@@ -8,15 +8,15 @@ import (
 const NULLBULKSTRING = "$-1\r\n"
 const NULLRESPARRAY = "*-1\r\n"
 
-func EncodeBulkString(input string) []byte {
-	return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(input), input))
+func EncodeBulkString(input string) string {
+	return fmt.Sprintf("$%d\r\n%s\r\n", len(input), input)
 }
 
-func EncodeSimpleString(input string) []byte {
-	return []byte(fmt.Sprintf("+%s\r\n", input))
+func EncodeSimpleString(input string) string {
+	return fmt.Sprintf("+%s\r\n", input)
 }
 
-func EncodeRESPint(input int64) []byte { //specifically does 64 bit ints
+func EncodeRESPint(input int64) string { //specifically does 64 bit ints
 	var sign rune
 	if input < 0 {
 		sign = '-'
@@ -24,43 +24,37 @@ func EncodeRESPint(input int64) []byte { //specifically does 64 bit ints
 		sign = '+'
 	}
 
-	return []byte(fmt.Sprintf(":%c%d\r\n", sign, input))
+	return fmt.Sprintf(":%c%d\r\n", sign, input)
 }
 
-func EncodeRESParray(input []any) []byte {
-	output := []byte(fmt.Sprintf("*%d\r\n", len(input)))
+func EncodeRESParray(input []any) string {
+	output := fmt.Sprintf("*%d\r\n", len(input))
 
 	for i := 0; i < len(input); i++ {
-		var appendValue []byte
 		switch value := input[i].(type) {
 		case string:
-			appendValue = EncodeBulkString(value)
+			output += EncodeBulkString(value)
 			break
 
 		case int:
-			appendValue = EncodeRESPint(int64(value))
+			output += EncodeRESPint(int64(value))
 			break
 
 		case []any:
-			for i, v := range value {
-				fmt.Printf("Encoding %d %v\n", i, v)
-			}
-			appendValue = EncodeRESParray(value)
+			output += EncodeRESParray(value)
 			break
 
 		default:
-			appendValue = []byte(NULLBULKSTRING)
+			output += NULLBULKSTRING
 			break
 		}
-
-		output = append(output, appendValue...)
 	}
 
 	return output
 }
 
-func EncodeSimpleError(input string) []byte {
-	return []byte(fmt.Sprintf("-%s\r\n", input))
+func EncodeSimpleError(input string) string {
+	return fmt.Sprintf("-%s\r\n", input)
 }
 
 // I only saw now that input will always be array of bulk strings

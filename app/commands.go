@@ -1,95 +1,69 @@
 package main
 
 import (
-	"fmt"
 	"net"
 )
 
-func HandleCommand(conn net.Conn, array []string) error {
+func HandleCommand(conn net.Conn, array []string) string {
 	command := array[0]
 
-	var err error = nil
 	switch command {
 	case "PING":
-		err = ping(conn, array)
-		break
+		return ping(conn, array)
 
 	case "ECHO":
-		err = echo(conn, array)
-		break
+		return echo(conn, array)
 
 	case "SET":
-		err = set(conn, array)
-		break
+		return set(conn, array)
 
 	case "GET":
-		err = get(conn, array)
-		break
+		return get(conn, array)
 
 	case "RPUSH":
-		err = rpush(conn, array)
-		break
+		return rpush(conn, array)
 
 	case "LPUSH":
-		err = lpush(conn, array)
-		break
+		return lpush(conn, array)
 
 	case "LRANGE":
-		err = lrange(conn, array)
-		break
+		return lrange(conn, array)
 
 	case "LLEN":
-		err = llen(conn, array)
-		break
+		return llen(conn, array)
 
 	case "LPOP":
-		err = lpop(conn, array)
-		break
+		return lpop(conn, array)
 
 	case "BLPOP":
-		err = blpop(conn, array)
-		break
+		return blpop(conn, array)
 
 	case "TYPE":
-		err = typeCommand(conn, array)
-		break
+		return typeCommand(conn, array)
 
 	case "XADD":
-		err = xadd(conn, array)
-		break
+		return xadd(conn, array)
 
 	case "XRANGE":
-		err = xrange(conn, array)
-		break
+		return xrange(conn, array)
 
 	case "XREAD":
-		err = xread(conn, array)
-		break
+		return xread(conn, array)
 
 	default:
-		return fmt.Errorf("Unknown command")
+		return EncodeSimpleError("ERR unknown Command")
 	}
 
-	return err
 }
 
-func ping(conn net.Conn, array []string) error {
-	_, err := conn.Write(EncodeSimpleString("PONG"))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-	return nil
+func ping(conn net.Conn, array []string) string {
+	return EncodeSimpleString("PONG")
 }
 
-func echo(conn net.Conn, array []string) error {
+func echo(conn net.Conn, array []string) string {
 	if len(array) != 2 {
-		return fmt.Errorf("Invalid No. arguments")
+		return ErrNumArgs
 	}
 
-	word := array[1]
-	_, err := conn.Write(EncodeBulkString(word))
-	if err != nil {
-		return fmt.Errorf("Error Writing to client: ", err.Error())
-	}
-	return nil
+	return EncodeBulkString(array[1])
 }
