@@ -23,8 +23,6 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
-		// fmt.Printf("buffer: %s\n", string(buffer))
-
 		array, err := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})))
 		if err != nil {
 			fmt.Println("Parser error: ", err.Error())
@@ -36,14 +34,17 @@ func handleConnection(conn net.Conn) {
 		}
 
 		if array[0] == "EXEC" {
+			fmt.Println("EXEC")
 			if queueCommands == true {
+				fmt.Println("GOOD EXEC")
 				queueCommands = false
 			} else {
+				fmt.Println("BAD EXEC")
 				_, err = conn.Write([]byte(EncodeSimpleError("ERR EXEC without MULTI")))
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
 				}
-				return
+				continue
 			}
 		} else {
 			commandStack.Push(array)
@@ -55,8 +56,9 @@ func handleConnection(conn net.Conn) {
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
 				}
-				return
+				continue
 			}
+
 			for !commandStack.isEmpty() {
 				args, ok := commandStack.Pop()
 				if !ok {
