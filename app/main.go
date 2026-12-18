@@ -69,7 +69,7 @@ func handleConnection(conn net.Conn) {
 				}
 			}
 		} else { //don't execute
-			_, err := conn.Write([]byte(EncodeSimpleString("Queued")))
+			_, err := conn.Write([]byte(EncodeSimpleString("QUEUED")))
 			if err != nil {
 				fmt.Println("Error Writing to client: ", err.Error())
 			}
