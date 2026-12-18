@@ -21,7 +21,7 @@ func incr(conn net.Conn, args []string) string {
 
 	value, ok := mapValue.(String)
 	if !ok {
-		return ErrMapType
+		return EncodeSimpleError("ERR value is not an integer or out of range")
 	}
 
 	intValue, err := strconv.ParseInt(value.value, 10, 64)
