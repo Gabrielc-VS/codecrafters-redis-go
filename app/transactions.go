@@ -20,6 +20,6 @@ func incr(conn net.Conn, args []string) string {
 		return ErrMapType
 	}
 
-	WriteToMap(value + 1)
+	WriteToMap(key, value+1)
 	return EncodeRESPint(int64(value + 1))
 }
