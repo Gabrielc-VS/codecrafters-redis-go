@@ -50,6 +50,9 @@ func HandleCommand(conn net.Conn, array []string) string {
 	case "XREAD":
 		return xread(conn, array)
 
+	case "INCR":
+		return incr(conn, array)
+
 	default:
 		return EncodeSimpleError("ERR unknown Command")
 	}

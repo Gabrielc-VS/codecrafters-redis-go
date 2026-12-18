@@ -13,6 +13,7 @@ type RESPtype int
 
 const (
 	RESPstring RESPtype = iota
+	RESPint
 	RESPlist
 	RESPset
 	RESPzset
@@ -22,7 +23,7 @@ const (
 )
 
 func (t RESPtype) String() string {
-	return []string{"string", "list", "set", "zset", "hash", "stream", "vectorset"}[t]
+	return [...]string{"string", "int", "list", "set", "zset", "hash", "stream", "vectorset"}[t]
 }
 
 type RedisValue interface {
@@ -48,6 +49,8 @@ type String struct {
 	startTime *time.Time
 	expire    *int64
 }
+
+type Int int64
 type List []string
 type Set map[string]struct{}
 type ZSet struct{}
@@ -69,62 +72,10 @@ func (e EntryID) String() string {
 	return fmt.Sprintf("%d-%d", e.ms, e.seq)
 }
 
-func parseEntryID(input string) (EntryID, error) {
-
-	msStr, seqStr, ok := strings.Cut(input, "-")
-	if !ok {
-		return EntryID{}, fmt.Errorf(ErrArgFormat)
-	}
-
-	ms, err := strconv.ParseUint(msStr, 10, 64)
-	if err != nil {
-		return EntryID{}, fmt.Errorf(ErrArgFormat)
-	}
-
-	seq, err := strconv.ParseUint(seqStr, 10, 64)
-	if err != nil {
-		return EntryID{}, fmt.Errorf(ErrArgFormat)
-	}
-
-	return EntryID{ms, seq}, nil
-}
-
-func parseRangeEntryID(input string, isStart bool) (EntryID, error) {
-	switch input {
-	case "-":
-		return EntryID{0, 0}, nil // 0-0 will always be the start
-
-	case "+":
-		return EntryID{math.MaxUint64, math.MaxUint64}, nil
-	}
-
-	msStr, seqStr, hasSeq := strings.Cut(input, "-")
-
-	ms, err := strconv.ParseUint(msStr, 10, 64)
-	if err != nil {
-		return EntryID{}, fmt.Errorf(ErrArgFormat)
-	}
-
-	if !hasSeq {
-		if isStart {
-			return EntryID{ms, 0}, nil
-		} else {
-			return EntryID{ms, math.MaxUint64}, nil
-		}
-	}
-
-	seq, err := strconv.ParseUint(seqStr, 10, 64)
-	if err != nil {
-		return EntryID{}, fmt.Errorf(ErrArgFormat)
-	}
-
-	return EntryID{ms, seq}, nil
-
-}
-
 type VectorSet struct{}
 
 func (String) Type() RESPtype    { return RESPstring }
+func (Int) Type() RESPtype       { return RESPint }
 func (List) Type() RESPtype      { return RESPlist }
 func (Set) Type() RESPtype       { return RESPset }
 func (ZSet) Type() RESPtype      { return RESPzset }
@@ -182,6 +133,59 @@ func determineGenerationMethod(entryIDString string) (ms, seq uint64, autoMs, au
 	}
 
 	return ms, seq, autoMs, autoSeq, nil
+}
+
+func parseEntryID(input string) (EntryID, error) {
+
+	msStr, seqStr, ok := strings.Cut(input, "-")
+	if !ok {
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
+	}
+
+	ms, err := strconv.ParseUint(msStr, 10, 64)
+	if err != nil {
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
+	}
+
+	seq, err := strconv.ParseUint(seqStr, 10, 64)
+	if err != nil {
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
+	}
+
+	return EntryID{ms, seq}, nil
+}
+
+func parseRangeEntryID(input string, isStart bool) (EntryID, error) {
+	switch input {
+	case "-":
+		return EntryID{0, 0}, nil // 0-0 will always be the start
+
+	case "+":
+		return EntryID{math.MaxUint64, math.MaxUint64}, nil
+	}
+
+	msStr, seqStr, hasSeq := strings.Cut(input, "-")
+
+	ms, err := strconv.ParseUint(msStr, 10, 64)
+	if err != nil {
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
+	}
+
+	if !hasSeq {
+		if isStart {
+			return EntryID{ms, 0}, nil
+		} else {
+			return EntryID{ms, math.MaxUint64}, nil
+		}
+	}
+
+	seq, err := strconv.ParseUint(seqStr, 10, 64)
+	if err != nil {
+		return EntryID{}, fmt.Errorf(ErrArgFormat)
+	}
+
+	return EntryID{ms, seq}, nil
+
 }
 
 func generateEntryID(ms, seq uint64, autoMs, autoSeq bool, stream Stream) (EntryID, error) {
