@@ -214,12 +214,6 @@ func xreadStreams(keys, ids *[]string) ([]any, error) {
 
 		entryArray := make([]any, 0)
 		for _, entry := range stream.Entries {
-			fmt.Printf("Entry ms: %d\n", entry.id.ms)
-			fmt.Printf("Entry seq: %d\n", entry.id.seq)
-
-			fmt.Printf("id ms: %d\n", id.ms)
-			fmt.Printf("id seq: %d\n", id.ms)
-
 			if entry.id.ms < id.ms || (entry.id.ms == id.ms && entry.id.seq <= id.seq) {
 				continue
 			}
