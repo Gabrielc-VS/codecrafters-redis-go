@@ -13,7 +13,6 @@ type RESPtype int
 
 const (
 	RESPstring RESPtype = iota
-	RESPint
 	RESPlist
 	RESPset
 	RESPzset
@@ -23,7 +22,7 @@ const (
 )
 
 func (t RESPtype) String() string {
-	return [...]string{"string", "int", "list", "set", "zset", "hash", "stream", "vectorset"}[t]
+	return [...]string{"string", "list", "set", "zset", "hash", "stream", "vectorset"}[t]
 }
 
 type RedisValue interface {
@@ -50,7 +49,6 @@ type String struct {
 	expire    *int64
 }
 
-type Int int64
 type List []string
 type Set map[string]struct{}
 type ZSet struct{}
@@ -75,7 +73,6 @@ func (e EntryID) String() string {
 type VectorSet struct{}
 
 func (String) Type() RESPtype    { return RESPstring }
-func (Int) Type() RESPtype       { return RESPint }
 func (List) Type() RESPtype      { return RESPlist }
 func (Set) Type() RESPtype       { return RESPset }
 func (ZSet) Type() RESPtype      { return RESPzset }

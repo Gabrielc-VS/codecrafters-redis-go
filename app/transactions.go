@@ -1,6 +1,10 @@
 package main
 
-import "net"
+import (
+	"fmt"
+	"net"
+	"strconv"
+)
 
 func incr(conn net.Conn, args []string) string {
 	if len(args) != 2 {
@@ -11,15 +15,20 @@ func incr(conn net.Conn, args []string) string {
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok {
-		WriteToMap(key, Int(1))
+		WriteToMap(key, String{"1", nil, nil})
 		return EncodeRESPint(1)
 	}
 
-	value, ok := mapValue.(Int)
+	value, ok := mapValue.(String)
 	if !ok {
 		return ErrMapType
 	}
 
-	WriteToMap(key, value+1)
-	return EncodeRESPint(int64(value + 1))
+	intValue, err := strconv.ParseInt(value.value, 10, 64)
+	if err != nil {
+		return ErrMapType
+	}
+
+	WriteToMap(key, String{fmt.Sprintf("%d", intValue+1), nil, nil})
+	return EncodeRESPint(int64(intValue + 1))
 }

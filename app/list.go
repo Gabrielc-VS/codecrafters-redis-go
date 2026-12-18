@@ -13,12 +13,6 @@ func set(conn net.Conn, array []string) string {
 	}
 	key := array[1]
 
-	intValue, err := strconv.ParseInt(array[2], 10, 64)
-	if err == nil {
-		WriteToMap(key, Int(intValue))
-		return EncodeSimpleString("OK")
-	}
-
 	value := String{
 		value:     array[2],
 		startTime: nil,
