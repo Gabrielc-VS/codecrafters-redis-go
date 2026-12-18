@@ -21,12 +21,12 @@ func incr(conn net.Conn, args []string) string {
 
 	value, ok := mapValue.(String)
 	if !ok {
-		return EncodeSimpleError("ERR value is not an integer or out of range")
+		return ErrMapType
 	}
 
 	intValue, err := strconv.ParseInt(value.value, 10, 64)
 	if err != nil {
-		return ErrMapType
+		return EncodeSimpleError("ERR value is not an integer or out of range")
 	}
 
 	WriteToMap(key, String{fmt.Sprintf("%d", intValue+1), nil, nil})
