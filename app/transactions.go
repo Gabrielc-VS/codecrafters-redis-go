@@ -7,7 +7,7 @@ func incr(conn net.Conn, args []string) string {
 		return ErrNumArgs
 	}
 
-	key := args[2]
+	key := args[1]
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok {
