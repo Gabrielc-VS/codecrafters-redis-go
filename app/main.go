@@ -37,9 +37,9 @@ func handleConnection(conn net.Conn) {
 		// }
 
 		output := HandleCommand(conn, array)
-		fmt.Println("=====Command Output=====")
-		fmt.Println(output)
-		fmt.Println("=====Command Output=====")
+		// fmt.Println("=====Command Output=====")
+		// fmt.Println(output)
+		// fmt.Println("=====Command Output=====")
 		_, err = conn.Write([]byte(output))
 		if err != nil {
 			fmt.Println("Error Writing to client: ", err.Error())

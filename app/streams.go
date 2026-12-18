@@ -154,7 +154,7 @@ func xread(conn net.Conn, array []string) string {
 		keys, ids := array[4:4+count], array[4+count:]
 
 		for ms == 0 || timeout.After(time.Now()) {
-			output, err := xreadStreams(keys, ids)
+			output, err := xreadStreams(&keys, &ids)
 			if err != nil {
 				return EncodeSimpleError(err.Error())
 			}
@@ -170,7 +170,7 @@ func xread(conn net.Conn, array []string) string {
 		count := (len(array) - 2) / 2
 		keys, ids := array[2:2+count], array[2+count:]
 
-		output, err := xreadStreams(keys, ids)
+		output, err := xreadStreams(&keys, &ids)
 		if err != nil {
 			return EncodeSimpleError(err.Error())
 		}
@@ -183,14 +183,10 @@ func xread(conn net.Conn, array []string) string {
 
 }
 
-func xreadStreams(keys, ids []string) ([]any, error) {
+func xreadStreams(keys, ids *[]string) ([]any, error) {
 
 	output := []any{}
-	for i, key := range keys {
-		id, err := parseEntryID(ids[i])
-		if err != nil {
-			continue
-		}
+	for i, key := range *keys {
 
 		mapValue, ok := ReadFromMap(key)
 		if !ok {
@@ -202,8 +198,28 @@ func xreadStreams(keys, ids []string) ([]any, error) {
 			continue
 		}
 
+		if (*ids)[i] == "$" {
+			if len(stream.Entries) == 0 {
+				(*ids)[i] = EntryID{0, 0}.String()
+			} else {
+				// fmt.Println("Entry: ", stream.Entries[len(stream.Entries)-1].id.String())
+				(*ids)[i] = stream.Entries[len(stream.Entries)-1].id.String()
+			}
+		}
+
+		id, err := parseEntryID((*ids)[i])
+		if err != nil {
+			continue
+		}
+
 		entryArray := make([]any, 0)
 		for _, entry := range stream.Entries {
+			fmt.Printf("Entry ms: %d\n", entry.id.ms)
+			fmt.Printf("Entry seq: %d\n", entry.id.seq)
+
+			fmt.Printf("id ms: %d\n", id.ms)
+			fmt.Printf("id seq: %d\n", id.ms)
+
 			if entry.id.ms < id.ms || (entry.id.ms == id.ms && entry.id.seq <= id.seq) {
 				continue
 			}

@@ -70,6 +70,7 @@ func (e EntryID) String() string {
 }
 
 func parseEntryID(input string) (EntryID, error) {
+
 	msStr, seqStr, ok := strings.Cut(input, "-")
 	if !ok {
 		return EntryID{}, fmt.Errorf(ErrArgFormat)
