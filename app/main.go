@@ -14,7 +14,7 @@ var _ = net.Listen
 var _ = os.Exit
 
 func handleConnection(conn net.Conn) {
-	commands := [][]string{}
+	commandStack := CommandStack{make([][]string, 0)}
 	for {
 		buffer := make([]byte, 1024)
 		_, err := conn.Read(buffer)
@@ -38,11 +38,16 @@ func handleConnection(conn net.Conn) {
 		if array[0] == "EXEC" {
 			queueCommands = true
 		} else {
-			commands = append(commands, array)
+			commandStack.Push(array)
 		}
 
 		if !queueCommands { //execute immediately
-			for _, args := range commands {
+			for !commandStack.isEmpty() {
+				args, ok := commandStack.Pop()
+				if !ok {
+					break
+				}
+
 				output := HandleCommand(conn, args)
 				_, err = conn.Write([]byte(output))
 				if err != nil {

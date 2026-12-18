@@ -4,6 +4,31 @@ import (
 	"net"
 )
 
+type CommandStack struct {
+	items [][]string
+}
+
+func (s *CommandStack) Push(args []string) {
+	s.items = append(s.items, args)
+}
+
+func (s *CommandStack) Pop() ([]string, bool) {
+	if len(s.items) == 0 {
+		return nil, false
+	}
+
+	index := len(s.items) - 1
+	item := s.items[index]
+
+	s.items = s.items[:index]
+
+	return item, true
+}
+
+func (s *CommandStack) isEmpty() bool {
+	return len(s.items) == 0
+}
+
 func HandleCommand(conn net.Conn, array []string) string {
 	command := array[0]
 
