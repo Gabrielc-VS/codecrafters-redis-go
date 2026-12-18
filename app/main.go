@@ -15,6 +15,7 @@ var _ = os.Exit
 
 func handleConnection(conn net.Conn) {
 	commandStack := CommandStack{make([][]string, 0)}
+
 	for {
 		buffer := make([]byte, 1024)
 		_, err := conn.Read(buffer)
@@ -46,6 +47,8 @@ func handleConnection(conn net.Conn) {
 		} else {
 			commandStack.Push(array)
 		}
+
+		fmt.Printf("QueueCommands: %t\n", queueCommands)
 
 		if !queueCommands { //execute immediately
 			if commandStack.isEmpty() {
