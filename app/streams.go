@@ -153,7 +153,7 @@ func xread(conn net.Conn, array []string) string {
 		count := (len(array) - 4) / 2
 		keys, ids := array[4:4+count], array[4+count:]
 
-		for timeout.After(time.Now()) {
+		for ms == 0 || timeout.After(time.Now()) {
 			output, err := xreadStreams(keys, ids)
 			if err != nil {
 				return EncodeSimpleError(err.Error())
