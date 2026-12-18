@@ -43,6 +43,7 @@ func handleConnection(conn net.Conn) {
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
 				}
+				return
 			}
 		} else {
 			commandStack.Push(array)
@@ -54,6 +55,7 @@ func handleConnection(conn net.Conn) {
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
 				}
+				return
 			}
 			for !commandStack.isEmpty() {
 				args, ok := commandStack.Pop()
