@@ -36,7 +36,14 @@ func handleConnection(conn net.Conn) {
 		}
 
 		if array[0] == "EXEC" {
-			queueCommands = true
+			if queueCommands == true {
+				queueCommands = false
+			} else {
+				_, err = conn.Write([]byte(EncodeSimpleError("ERR EXEC without MULTI")))
+				if err != nil {
+					fmt.Println("Error Writing to client: ", err.Error())
+				}
+			}
 		} else {
 			commandStack.Push(array)
 		}
