@@ -62,7 +62,7 @@ func main() {
 
 	// Uncomment the code below to pass the first stage
 
-	port := flag.Int("port", 6397, "Port to listen on")
+	port := flag.Int("port", 6379, "Port to listen on")
 	flag.Parse()
 
 	l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", *port))
