@@ -58,6 +58,9 @@ func exec(args []string, queueCommands *bool, commandQueue *Queue[[]string]) str
 		}
 	}
 
+	clear(Watched)
+	Watched = Watched[:0]
+
 	output := fmt.Sprintf("*%d\r\n", len(commandQueue.items))
 	for !commandQueue.isEmpty() {
 		commandArgs, ok := commandQueue.Dequeue()
