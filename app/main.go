@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
 	"net"
 	"os"
@@ -61,7 +62,8 @@ func main() {
 
 	// Uncomment the code below to pass the first stage
 
-	l, err := net.Listen("tcp", "0.0.0.0:6379")
+	port := flag.Int("port", 6397, "Port to listen on")
+	l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", port))
 	if err != nil {
 		fmt.Println("Failed to bind to port 6379")
 		os.Exit(1)
