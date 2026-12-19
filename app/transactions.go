@@ -50,13 +50,14 @@ func exec(args []string, queueCommands *bool, commandQueue *Queue[[]string]) str
 		return EncodeSimpleError("ERR EXEC without MULTI")
 	}
 
+	*queueCommands = false
+
 	for _, modified := range Watched {
 		if modified {
 			return NULLRESPARRAY
 		}
 	}
 
-	*queueCommands = false
 	output := fmt.Sprintf("*%d\r\n", len(commandQueue.items))
 	for !commandQueue.isEmpty() {
 		commandArgs, ok := commandQueue.Dequeue()
