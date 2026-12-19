@@ -3,7 +3,7 @@ package main
 var Watched = make(map[string]bool)
 
 func watch(args []string, queueCommands *bool) string {
-	if len(args) != 2 {
+	if len(args) < 2 {
 		return ErrNumArgs
 	}
 
@@ -11,8 +11,9 @@ func watch(args []string, queueCommands *bool) string {
 		return EncodeSimpleError("ERR WATCH inside MULTI is not allowed")
 	}
 
-	key := args[1]
+	for i := 1; i < len(args); i++ {
+		Watched[args[i]] = false
+	}
 
-	Watched[key] = false
 	return EncodeSimpleString("OK")
 }
