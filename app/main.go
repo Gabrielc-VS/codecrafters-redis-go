@@ -37,13 +37,30 @@ func handleConnection(conn net.Conn) {
 		case "EXEC":
 			if queueCommands == true {
 				queueCommands = false
+				outputArray := fmt.Sprintf("*%d\r\n", len(commandQueue.items))
+				for !commandQueue.isEmpty() {
+					args, ok := commandQueue.Dequeue()
+					if !ok {
+						continue
+					}
+
+					output := HandleCommand(conn, args)
+
+					outputArray += output
+				}
+
+				_, err := conn.Write([]byte(outputArray))
+				if err != nil {
+					fmt.Println("Error Writing to client: ", err.Error())
+				}
+				return
 			} else {
 				_, err = conn.Write([]byte(EncodeSimpleError("ERR EXEC without MULTI")))
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
 				}
+				continue
 			}
-			continue
 
 		case "MULTI":
 			queueCommands = true
@@ -52,39 +69,25 @@ func handleConnection(conn net.Conn) {
 				fmt.Println("Error Writing to client: ", err.Error())
 			}
 			continue
-
-		default:
-			commandQueue.Enqueue(array)
-			break
 		}
 
-		if !queueCommands { //execute immediately
-			if commandQueue.isEmpty() {
-				_, err := conn.Write([]byte(EncodeRESParray([]any{})))
-				if err != nil {
-					fmt.Println("Error Writing to client: ", err.Error())
-				}
-				continue
-			}
-
-			for !commandQueue.isEmpty() {
-				args, ok := commandQueue.Dequeue()
-				if !ok {
-					break
-				}
-
-				output := HandleCommand(conn, args)
-				_, err := conn.Write([]byte(output))
-				if err != nil {
-					fmt.Println("Error Writing to client: ", err.Error())
-				}
-			}
-		} else { //don't execute
+		if queueCommands {
+			fmt.Println("Enqueue")
+			commandQueue.Enqueue(array)
 			_, err := conn.Write([]byte(EncodeSimpleString("QUEUED")))
 			if err != nil {
 				fmt.Println("Error Writing to client: ", err.Error())
 			}
+			continue
 		}
+
+		output := HandleCommand(conn, array)
+		fmt.Println("Output", output)
+		_, err = conn.Write([]byte(output))
+		if err != nil {
+			fmt.Println("Error Writing to client: ", err.Error())
+		}
+
 	}
 }
 

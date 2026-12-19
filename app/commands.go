@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net"
 )
 
@@ -30,6 +31,7 @@ func (q *Queue[T]) isEmpty() bool {
 
 func HandleCommand(conn net.Conn, array []string) string {
 	command := array[0]
+	fmt.Println("Command", command)
 
 	switch command {
 	case "PING":
