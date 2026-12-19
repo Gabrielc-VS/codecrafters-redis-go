@@ -86,6 +86,9 @@ var mapMutex sync.Mutex //don't do RWLock for BLPOP
 func WriteToMap(key string, value RedisValue) {
 	mapMutex.Lock()
 	defer mapMutex.Unlock()
+	if _, exists := Watched[key]; exists {
+		Watched[key] = true
+	}
 	Map[key] = value
 }
 

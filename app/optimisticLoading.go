@@ -1,6 +1,6 @@
 package main
 
-var watched = make(map[string]struct{})
+var Watched = make(map[string]bool)
 
 func watch(args []string, queueCommands *bool) string {
 	if len(args) != 2 {
@@ -13,6 +13,6 @@ func watch(args []string, queueCommands *bool) string {
 
 	key := args[1]
 
-	watched[key] = struct{}{}
+	Watched[key] = false
 	return EncodeSimpleString("OK")
 }
