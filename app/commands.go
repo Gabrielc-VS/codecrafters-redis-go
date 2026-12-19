@@ -39,6 +39,9 @@ func HandleCommand(args []string, queueCommands *bool, commandQueue *Queue[[]str
 
 	case "WATCH":
 		return watch(args, queueCommands)
+
+	case "UNWATCH":
+		return unwatch(args, queueCommands)
 	}
 
 	if *queueCommands {

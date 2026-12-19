@@ -23,6 +23,10 @@ func unwatch(args []string, queueCommands *bool) string {
 		return ErrNumArgs
 	}
 
+	if *queueCommands {
+		return EncodeSimpleError("ERR UNWATCH inside MULTI is not allowed")
+	}
+
 	clear(Watched)
 
 	return EncodeSimpleString("OK")
