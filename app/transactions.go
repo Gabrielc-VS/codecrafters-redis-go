@@ -56,6 +56,7 @@ func exec(args []string, queueCommands *bool, commandQueue *Queue[[]string]) str
 		fmt.Printf("key: %s, %t\n", key, modified)
 		if modified {
 			clear(Watched)
+			clear(commandQueue.items)
 			return NULLRESPARRAY
 		}
 	}
@@ -67,6 +68,7 @@ func exec(args []string, queueCommands *bool, commandQueue *Queue[[]string]) str
 		if !ok {
 			continue
 		}
+		// fmt.Printf("EXEC Command: %s", commandArgs[0])
 
 		output += HandleCommand(commandArgs, queueCommands, commandQueue)
 	}
@@ -86,5 +88,7 @@ func discard(args []string, queueCommands *bool, commandQueue *Queue[[]string]) 
 	*queueCommands = false
 	clear(commandQueue.items)
 	commandQueue.items = commandQueue.items[:0]
+
+	clear(Watched)
 	return EncodeSimpleString("OK")
 }
