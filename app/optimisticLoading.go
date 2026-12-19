@@ -1,6 +1,6 @@
 package main
 
-var watched map[string]struct{}
+var watched = make(map[string]struct{})
 
 func watch(args []string, queueCommands *bool) string {
 	if len(args) != 2 {
