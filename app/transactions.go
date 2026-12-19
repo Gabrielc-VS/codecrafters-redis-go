@@ -32,9 +32,3 @@ func incr(conn net.Conn, args []string) string {
 	WriteToMap(key, String{fmt.Sprintf("%d", intValue+1), nil, nil})
 	return EncodeRESPint(int64(intValue + 1))
 }
-
-func multi(conn net.Conn, args []string) string {
-	queueCommands = true
-
-	return EncodeSimpleString("OK")
-}

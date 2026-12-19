@@ -7,14 +7,13 @@ import (
 	"os"
 )
 
-var queueCommands bool = false
-
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
 
 func handleConnection(conn net.Conn) {
 	commandStack := CommandStack{make([][]string, 0)}
+	queueCommands := false //per connection
 
 	for {
 		buffer := make([]byte, 1024)
@@ -34,7 +33,8 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
-		if array[0] == "EXEC" {
+		switch array[0] {
+		case "EXEC":
 			if queueCommands == true {
 				queueCommands = false
 			} else {
@@ -44,11 +44,20 @@ func handleConnection(conn net.Conn) {
 				}
 				continue
 			}
-		} else {
-			commandStack.Push(array)
-		}
+			break
 
-		fmt.Printf("QueueCommands: %t\n", queueCommands)
+		case "MULTI":
+			queueCommands = true
+			_, err = conn.Write([]byte(EncodeSimpleString("OK")))
+			if err != nil {
+				fmt.Println("Error Writing to client: ", err.Error())
+			}
+			continue
+
+		default:
+			commandStack.Push(array)
+			break
+		}
 
 		if !queueCommands { //execute immediately
 			if commandStack.isEmpty() {
