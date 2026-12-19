@@ -42,9 +42,8 @@ func handleConnection(conn net.Conn) {
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
 				}
-				continue
 			}
-			break
+			continue
 
 		case "MULTI":
 			queueCommands = true
