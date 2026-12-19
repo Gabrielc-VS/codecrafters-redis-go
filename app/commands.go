@@ -79,6 +79,9 @@ func HandleCommand(conn net.Conn, array []string) string {
 	case "INCR":
 		return incr(conn, array)
 
+	case "WATCH":
+		return watch(conn, array)
+
 	default:
 		return EncodeSimpleError("ERR unknown Command")
 	}
