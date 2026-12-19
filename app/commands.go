@@ -95,6 +95,9 @@ func HandleCommand(args []string, queueCommands *bool, commandQueue *Queue[[]str
 	case "INCR":
 		return incr(args)
 
+	case "INFO":
+		return info(args)
+
 	default:
 		return EncodeSimpleError("ERR unknown Command")
 	}
