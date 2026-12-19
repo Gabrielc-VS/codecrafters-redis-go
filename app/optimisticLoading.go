@@ -17,3 +17,13 @@ func watch(args []string, queueCommands *bool) string {
 
 	return EncodeSimpleString("OK")
 }
+
+func unwatch(args []string, queueCommands *bool) string {
+	if len(args) != 1 {
+		return ErrNumArgs
+	}
+
+	clear(Watched)
+
+	return EncodeSimpleString("OK")
+}
