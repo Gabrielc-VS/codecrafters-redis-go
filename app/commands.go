@@ -43,7 +43,7 @@ func HandleCommand(args []string, queueCommands *bool, commandQueue *Queue[[]str
 
 	if *queueCommands {
 		commandQueue.Enqueue(args)
-		return EncodeSimpleString("Queued")
+		return EncodeSimpleString("QUEUED")
 	}
 
 	switch command {
