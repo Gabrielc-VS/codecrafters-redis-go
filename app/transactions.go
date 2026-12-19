@@ -57,6 +57,7 @@ func exec(args []string, queueCommands *bool, commandQueue *Queue[[]string]) str
 		if modified {
 			clear(Watched)
 			clear(commandQueue.items)
+			commandQueue.items = commandQueue.items[:0]
 			return NULLRESPARRAY
 		}
 	}
