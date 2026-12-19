@@ -4,29 +4,28 @@ import (
 	"net"
 )
 
-type CommandStack struct {
-	items [][]string
+type Queue[T any] struct {
+	items []T
 }
 
-func (s *CommandStack) Push(args []string) {
-	s.items = append(s.items, args)
+func (q *Queue[T]) Enqueue(item T) {
+	q.items = append(q.items, item)
 }
 
-func (s *CommandStack) Pop() ([]string, bool) {
-	if len(s.items) == 0 {
-		return nil, false
+func (q *Queue[T]) Dequeue() (T, bool) {
+	var zero T
+	if len(q.items) == 0 {
+		return zero, false
 	}
 
-	index := len(s.items) - 1
-	item := s.items[index]
-
-	s.items = s.items[:index]
+	item := q.items[0]
+	q.items = q.items[1:]
 
 	return item, true
 }
 
-func (s *CommandStack) isEmpty() bool {
-	return len(s.items) == 0
+func (q *Queue[T]) isEmpty() bool {
+	return len(q.items) == 0
 }
 
 func HandleCommand(conn net.Conn, array []string) string {

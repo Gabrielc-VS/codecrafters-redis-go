@@ -12,7 +12,7 @@ var _ = net.Listen
 var _ = os.Exit
 
 func handleConnection(conn net.Conn) {
-	commandStack := CommandStack{make([][]string, 0)}
+	var commandQueue Queue[[]string]
 	queueCommands := false //per connection
 
 	for {
@@ -55,12 +55,12 @@ func handleConnection(conn net.Conn) {
 			continue
 
 		default:
-			commandStack.Push(array)
+			commandQueue.Enqueue(array)
 			break
 		}
 
 		if !queueCommands { //execute immediately
-			if commandStack.isEmpty() {
+			if commandQueue.isEmpty() {
 				_, err := conn.Write([]byte(EncodeRESParray([]any{})))
 				if err != nil {
 					fmt.Println("Error Writing to client: ", err.Error())
@@ -68,8 +68,8 @@ func handleConnection(conn net.Conn) {
 				continue
 			}
 
-			for !commandStack.isEmpty() {
-				args, ok := commandStack.Pop()
+			for !commandQueue.isEmpty() {
+				args, ok := commandQueue.Dequeue()
 				if !ok {
 					break
 				}
