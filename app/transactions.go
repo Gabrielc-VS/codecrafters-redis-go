@@ -52,12 +52,13 @@ func exec(args []string, queueCommands *bool, commandQueue *Queue[[]string]) str
 
 	*queueCommands = false
 
-	for _, modified := range Watched {
+	for key, modified := range Watched {
+		fmt.Printf("key: %s, %t\n", key, modified)
 		if modified {
+			clear(Watched)
 			return NULLRESPARRAY
 		}
 	}
-
 	clear(Watched)
 
 	output := fmt.Sprintf("*%d\r\n", len(commandQueue.items))
