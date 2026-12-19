@@ -38,7 +38,7 @@ func HandleCommand(args []string, queueCommands *bool, commandQueue *Queue[[]str
 		return discard(args, queueCommands, commandQueue)
 
 	case "WATCH":
-		return watch(args)
+		return watch(args, queueCommands)
 	}
 
 	if *queueCommands {
