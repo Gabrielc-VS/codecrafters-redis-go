@@ -23,66 +23,17 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
-		array, err := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})))
+		args, err := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})))
 		if err != nil {
 			fmt.Println("Parser error: ", err.Error())
 			continue
 		}
 
-		if len(array) < 1 {
+		if len(args) < 1 {
 			continue
 		}
 
-		var output string
-		switch array[0] {
-		case "EXEC":
-			if queueCommands == true {
-				fmt.Println("GOOD EXEC")
-				queueCommands = false
-				outputArray := fmt.Sprintf("*%d\r\n", len(commandQueue.items))
-				for !commandQueue.isEmpty() {
-					args, ok := commandQueue.Dequeue()
-					if !ok {
-						continue
-					}
-
-					output := HandleCommand(conn, args)
-
-					outputArray += output
-				}
-
-				output = outputArray
-			} else {
-				output = EncodeSimpleError("ERR EXEC without MULTI")
-			}
-			break
-
-		case "MULTI":
-			queueCommands = true
-			output = EncodeSimpleString("OK")
-			break
-
-		case "DISCARD":
-			if queueCommands {
-				queueCommands = false
-				clear(commandQueue.items)
-				commandQueue.items = commandQueue.items[:0]
-				output = EncodeSimpleString("OK")
-			} else {
-				output = EncodeSimpleError("ERR DISCARD without MULTI")
-			}
-			break
-
-		default:
-			if queueCommands {
-				fmt.Println("Enqueue")
-				commandQueue.Enqueue(array)
-				output = EncodeSimpleString("QUEUED")
-			} else {
-				output = HandleCommand(conn, array)
-			}
-			break
-		}
+		output := HandleCommand(args, &queueCommands, &commandQueue)
 
 		_, err = conn.Write([]byte(output))
 		if err != nil {

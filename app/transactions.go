@@ -2,11 +2,10 @@ package main
 
 import (
 	"fmt"
-	"net"
 	"strconv"
 )
 
-func incr(conn net.Conn, args []string) string {
+func incr(args []string) string {
 	if len(args) != 2 {
 		return ErrNumArgs
 	}
@@ -31,4 +30,51 @@ func incr(conn net.Conn, args []string) string {
 
 	WriteToMap(key, String{fmt.Sprintf("%d", intValue+1), nil, nil})
 	return EncodeRESPint(int64(intValue + 1))
+}
+
+func multi(args []string, queueCommands *bool) string {
+	if len(args) != 1 {
+		return ErrNumArgs
+	}
+
+	*queueCommands = true
+	return EncodeSimpleString("OK")
+}
+
+func exec(args []string, queueCommands *bool, commandQueue *Queue[[]string]) string {
+	if len(args) != 1 {
+		return ErrNumArgs
+	}
+
+	if !*queueCommands {
+		return EncodeSimpleError("ERR EXEC without MULTI")
+	}
+
+	*queueCommands = false
+	output := fmt.Sprintf("*%d\r\n", len(commandQueue.items))
+	for !commandQueue.isEmpty() {
+		commandArgs, ok := commandQueue.Dequeue()
+		if !ok {
+			continue
+		}
+
+		output += HandleCommand(commandArgs, queueCommands, commandQueue)
+	}
+
+	return output
+}
+
+func discard(args []string, queueCommands *bool, commandQueue *Queue[[]string]) string {
+	if len(args) != 1 {
+		return ErrNumArgs
+	}
+
+	if !*queueCommands {
+		return EncodeSimpleError("ERR DISCARD without MULTI")
+	}
+
+	*queueCommands = false
+	clear(commandQueue.items)
+	commandQueue.items = commandQueue.items[:0]
+	return EncodeSimpleString("OK")
 }

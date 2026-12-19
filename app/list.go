@@ -1,30 +1,29 @@
 package main
 
 import (
-	"net"
 	"slices"
 	"strconv"
 	"time"
 )
 
-func set(conn net.Conn, array []string) string {
-	if len(array) != 3 && len(array) != 5 {
+func set(args []string) string {
+	if len(args) != 3 && len(args) != 5 {
 		return ErrNumArgs
 	}
-	key := array[1]
+	key := args[1]
 
 	value := String{
-		value:     array[2],
+		value:     args[2],
 		startTime: nil,
 		expire:    nil,
 	}
 
-	if len(array) == 5 {
+	if len(args) == 5 {
 		now := time.Now()
 		value.startTime = &now
-		expireOption := array[3]
+		expireOption := args[3]
 
-		expire, err := strconv.ParseInt(array[4], 10, 64)
+		expire, err := strconv.ParseInt(args[4], 10, 64)
 		if err != nil {
 			return ErrArgType
 		}
@@ -44,13 +43,13 @@ func set(conn net.Conn, array []string) string {
 	return EncodeSimpleString("OK")
 }
 
-func get(conn net.Conn, array []string) string {
+func get(args []string) string {
 	now := time.Now()
-	if len(array) != 2 {
+	if len(args) != 2 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok { //couldn't find key
@@ -73,13 +72,13 @@ func get(conn net.Conn, array []string) string {
 	return EncodeBulkString(value.value)
 }
 
-func rpush(conn net.Conn, array []string) string {
-	if len(array) < 3 {
+func rpush(args []string) string {
+	if len(args) < 3 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
-	values := array[2:]
+	key := args[1]
+	values := args[2:]
 
 	mapValue, ok := ReadFromMap(key)
 	length := 0
@@ -99,14 +98,14 @@ func rpush(conn net.Conn, array []string) string {
 	return EncodeRESPint(int64(length))
 }
 
-func lpush(conn net.Conn, array []string) string {
-	if len(array) < 3 {
+func lpush(args []string) string {
+	if len(args) < 3 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
-	values := array[2:]
+	values := args[2:]
 	slices.Reverse(values)
 
 	mapValue, ok := ReadFromMap(key)
@@ -127,24 +126,24 @@ func lpush(conn net.Conn, array []string) string {
 	return EncodeRESPint(int64(length))
 }
 
-func lrange(conn net.Conn, array []string) string {
-	if len(array) != 4 {
+func lrange(args []string) string {
+	if len(args) != 4 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
-	start, err := strconv.Atoi(array[2])
+	start, err := strconv.Atoi(args[2])
 	if err != nil {
 		return ErrArgType
 	}
-	stop, err := strconv.Atoi(array[3])
+	stop, err := strconv.Atoi(args[3])
 	if err != nil {
 		return ErrArgType
 	}
 
 	mapValue, ok := ReadFromMap(key)
-	if !ok { //empty array if no list found
+	if !ok { //empty args if no list found
 		return EncodeRESParray([]any{})
 	}
 
@@ -177,12 +176,12 @@ func lrange(conn net.Conn, array []string) string {
 	return EncodeRESParray(anyArray)
 }
 
-func llen(conn net.Conn, array []string) string {
-	if len(array) != 2 {
+func llen(args []string) string {
+	if len(args) != 2 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
 	mapValue, _ := ReadFromMap(key) //want to return 0 value of redisValue
 	list, _ := mapValue.(List)
@@ -191,24 +190,24 @@ func llen(conn net.Conn, array []string) string {
 	return EncodeRESPint(int64(length))
 }
 
-func lpop(conn net.Conn, array []string) string {
-	if len(array) != 2 && len(array) != 3 {
+func lpop(args []string) string {
+	if len(args) != 2 && len(args) != 3 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
 	mapValue, ok := ReadFromMap(key)
 	list, ok := mapValue.(List)
 
-	if len(array) == 3 { //3 = array
+	if len(args) == 3 { //3 = args
 
 		//this is specific to 3 args
 		if !ok || len(list) == 0 {
 			return NULLRESPARRAY
 		}
 
-		numPops, err := strconv.Atoi(array[2])
+		numPops, err := strconv.Atoi(args[2])
 		if err != nil {
 			return ErrArgType
 		}
@@ -233,16 +232,16 @@ func lpop(conn net.Conn, array []string) string {
 	return EncodeBulkString(value)
 }
 
-func blpop(conn net.Conn, array []string) string {
+func blpop(args []string) string {
 	start := time.Now()
 
-	if len(array) != 2 && len(array) != 3 {
+	if len(args) != 2 && len(args) != 3 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
-	timeoutSeconds, err := strconv.ParseFloat(array[2], 64)
+	timeoutSeconds, err := strconv.ParseFloat(args[2], 64)
 	if err != nil {
 		return ErrArgType
 	}

@@ -1,10 +1,5 @@
 package main
 
-import (
-	"fmt"
-	"net"
-)
-
 type Queue[T any] struct {
 	items []T
 }
@@ -29,58 +24,73 @@ func (q *Queue[T]) isEmpty() bool {
 	return len(q.items) == 0
 }
 
-func HandleCommand(conn net.Conn, array []string) string {
-	command := array[0]
-	fmt.Println("Command", command)
+func HandleCommand(args []string, queueCommands *bool, commandQueue *Queue[[]string]) string {
+	command := args[0]
+
+	switch command {
+	case "MULTI":
+		return multi(args, queueCommands)
+
+	case "EXEC":
+		return exec(args, queueCommands, commandQueue)
+
+	case "DISCARD":
+		return discard(args, queueCommands, commandQueue)
+
+	case "WATCH":
+		return watch(args)
+	}
+
+	if *queueCommands {
+		commandQueue.Enqueue(args)
+		return EncodeSimpleString("Queued")
+	}
 
 	switch command {
 	case "PING":
-		return ping(conn, array)
+		return ping(args)
 
 	case "ECHO":
-		return echo(conn, array)
+		return echo(args)
 
 	case "SET":
-		return set(conn, array)
+		return set(args)
 
 	case "GET":
-		return get(conn, array)
+		return get(args)
 
 	case "RPUSH":
-		return rpush(conn, array)
+		return rpush(args)
 
 	case "LPUSH":
-		return lpush(conn, array)
+		return lpush(args)
 
 	case "LRANGE":
-		return lrange(conn, array)
+		return lrange(args)
 
 	case "LLEN":
-		return llen(conn, array)
+		return llen(args)
 
 	case "LPOP":
-		return lpop(conn, array)
+		return lpop(args)
 
 	case "BLPOP":
-		return blpop(conn, array)
+		return blpop(args)
 
 	case "TYPE":
-		return typeCommand(conn, array)
+		return typeCommand(args)
 
 	case "XADD":
-		return xadd(conn, array)
+		return xadd(args)
 
 	case "XRANGE":
-		return xrange(conn, array)
+		return xrange(args)
 
 	case "XREAD":
-		return xread(conn, array)
+		return xread(args)
 
 	case "INCR":
-		return incr(conn, array)
-
-	case "WATCH":
-		return watch(conn, array)
+		return incr(args)
 
 	default:
 		return EncodeSimpleError("ERR unknown Command")
@@ -88,14 +98,14 @@ func HandleCommand(conn net.Conn, array []string) string {
 
 }
 
-func ping(conn net.Conn, array []string) string {
+func ping(args []string) string {
 	return EncodeSimpleString("PONG")
 }
 
-func echo(conn net.Conn, array []string) string {
-	if len(array) != 2 {
+func echo(args []string) string {
+	if len(args) != 2 {
 		return ErrNumArgs
 	}
 
-	return EncodeBulkString(array[1])
+	return EncodeBulkString(args[1])
 }

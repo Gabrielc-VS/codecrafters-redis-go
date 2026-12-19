@@ -2,19 +2,18 @@ package main
 
 import (
 	"fmt"
-	"net"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
 
-func typeCommand(conn net.Conn, array []string) string {
-	if len(array) != 2 {
+func typeCommand(args []string) string {
+	if len(args) != 2 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
 	value, ok := ReadFromMap(key)
 	if !ok {
@@ -23,14 +22,14 @@ func typeCommand(conn net.Conn, array []string) string {
 	return EncodeSimpleString(value.Type().String())
 }
 
-func xadd(conn net.Conn, array []string) string {
-	if len(array) < 5 || len(array)%2 != 1 { //must be odd for pair values, 3 + n*pairs
+func xadd(args []string) string {
+	if len(args) < 5 || len(args)%2 != 1 { //must be odd for pair values, 3 + n*pairs
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
-	ms, seq, autoMs, autoSeq, err := determineGenerationMethod(array[2])
+	ms, seq, autoMs, autoSeq, err := determineGenerationMethod(args[2])
 	if err != nil {
 		return EncodeSimpleError(err.Error())
 	}
@@ -67,9 +66,9 @@ func xadd(conn net.Conn, array []string) string {
 		entry = &newEntry
 	}
 
-	for i := 3; i < len(array)-1; i += 2 {
-		entryKey := array[i]
-		entryValue := array[i+1]
+	for i := 3; i < len(args)-1; i += 2 {
+		entryKey := args[i]
+		entryValue := args[i+1]
 
 		entry.fields[entryKey] = entryValue
 	}
@@ -83,19 +82,19 @@ var (
 	MsOnlyReg   = regexp.MustCompile(`^\d+$`)
 )
 
-func xrange(conn net.Conn, array []string) string {
-	if len(array) != 4 {
+func xrange(args []string) string {
+	if len(args) != 4 {
 		return ErrNumArgs
 	}
 
-	key := array[1]
+	key := args[1]
 
-	start, err := parseRangeEntryID(array[2], true)
+	start, err := parseRangeEntryID(args[2], true)
 	if err != nil {
 		return EncodeSimpleError(err.Error())
 	}
 
-	stop, err := parseRangeEntryID(array[3], true)
+	stop, err := parseRangeEntryID(args[3], true)
 	if err != nil {
 		return EncodeSimpleError(err.Error())
 	}
@@ -132,17 +131,17 @@ func xrange(conn net.Conn, array []string) string {
 	return EncodeRESParray(outputArray)
 }
 
-func xread(conn net.Conn, array []string) string {
+func xread(args []string) string {
 	now := time.Now()
 
-	if len(array) < 4 {
+	if len(args) < 4 {
 		return ErrNumArgs
 	}
 
 	switch {
-	case strings.EqualFold(array[1], "block"):
+	case strings.EqualFold(args[1], "block"):
 
-		ms, err := strconv.ParseUint(array[2], 10, 64)
+		ms, err := strconv.ParseUint(args[2], 10, 64)
 		if err != nil {
 			return ErrArgType
 		}
@@ -150,8 +149,8 @@ func xread(conn net.Conn, array []string) string {
 
 		timeout := now.Add(time.Duration(ms) * time.Millisecond)
 
-		count := (len(array) - 4) / 2
-		keys, ids := array[4:4+count], array[4+count:]
+		count := (len(args) - 4) / 2
+		keys, ids := args[4:4+count], args[4+count:]
 
 		for ms == 0 || timeout.After(time.Now()) {
 			output, err := xreadStreams(&keys, &ids)
@@ -166,9 +165,9 @@ func xread(conn net.Conn, array []string) string {
 
 		return NULLRESPARRAY
 
-	case strings.EqualFold(array[1], "streams"):
-		count := (len(array) - 2) / 2
-		keys, ids := array[2:2+count], array[2+count:]
+	case strings.EqualFold(args[1], "streams"):
+		count := (len(args) - 2) / 2
+		keys, ids := args[2:2+count], args[2+count:]
 
 		output, err := xreadStreams(&keys, &ids)
 		if err != nil {
