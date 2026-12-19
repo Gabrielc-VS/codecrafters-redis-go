@@ -33,6 +33,7 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
+		var output string
 		switch array[0] {
 		case "EXEC":
 			if queueCommands == true {
@@ -50,41 +51,39 @@ func handleConnection(conn net.Conn) {
 					outputArray += output
 				}
 
-				_, err := conn.Write([]byte(outputArray))
-				if err != nil {
-					fmt.Println("Error Writing to client: ", err.Error())
-				}
-				continue
+				output = outputArray
 			} else {
-				fmt.Println("BAD EXEC")
-				_, err = conn.Write([]byte(EncodeSimpleError("ERR EXEC without MULTI")))
-				if err != nil {
-					fmt.Println("Error Writing to client: ", err.Error())
-				}
-				continue
+				output = EncodeSimpleError("ERR EXEC without MULTI")
 			}
+			break
 
 		case "MULTI":
 			queueCommands = true
-			_, err = conn.Write([]byte(EncodeSimpleString("OK")))
-			if err != nil {
-				fmt.Println("Error Writing to client: ", err.Error())
+			output = EncodeSimpleString("OK")
+			break
+
+		case "DISCARD":
+			if queueCommands {
+				queueCommands = false
+				clear(commandQueue.items)
+				commandQueue.items = commandQueue.items[:0]
+				output = EncodeSimpleString("OK")
+			} else {
+				output = EncodeSimpleError("ERR DISCARD without MULTI")
 			}
-			continue
+			break
+
+		default:
+			if queueCommands {
+				fmt.Println("Enqueue")
+				commandQueue.Enqueue(array)
+				output = EncodeSimpleString("QUEUED")
+			} else {
+				output = HandleCommand(conn, array)
+			}
+			break
 		}
 
-		if queueCommands {
-			fmt.Println("Enqueue")
-			commandQueue.Enqueue(array)
-			_, err := conn.Write([]byte(EncodeSimpleString("QUEUED")))
-			if err != nil {
-				fmt.Println("Error Writing to client: ", err.Error())
-			}
-			continue
-		}
-
-		output := HandleCommand(conn, array)
-		fmt.Println("Output", output)
 		_, err = conn.Write([]byte(output))
 		if err != nil {
 			fmt.Println("Error Writing to client: ", err.Error())
