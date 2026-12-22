@@ -114,11 +114,15 @@ func main() {
 			os.Exit(1)
 		}
 
-		replicaConfig.masterHost = masterHost
-		replicaConfig.masterPort = masterPort
+		replicaConfig = &ReplicaConfig{
+			masterHost: masterHost,
+			masterPort: masterPort,
+		}
 	} else {
-		masterConfig.MasterReplID = generateRandomHex(40)
-		masterConfig.MasterReplOffset = 0
+		masterConfig = &MasterConfig{
+			MasterReplID:     generateRandomHex(40),
+			MasterReplOffset: 0,
+		}
 	}
 
 	config.master = masterConfig
