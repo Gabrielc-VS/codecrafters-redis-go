@@ -5,10 +5,16 @@ func info(args []string) string {
 		return ErrNumArgs
 	}
 
-	if args[1] != "replication" {
+	switch args[1] {
+	case "replication":
+		if config.masterHost != nil {
+			return EncodeBulkString("role:slave")
+		} else {
+			return EncodeBulkString("role:master")
+		}
+
+	default:
 		return ErrArgFormat
 	}
-
-	return EncodeBulkString("role:master")
 
 }

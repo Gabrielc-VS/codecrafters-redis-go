@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
+	"strings"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
@@ -44,6 +46,14 @@ func handleConnection(conn net.Conn) {
 	}
 }
 
+type ServerConfig struct {
+	port       int
+	masterHost *string //optional
+	masterPort *int    //optional
+}
+
+var config ServerConfig
+
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	// fmt.Println("Logs from your program will appear here!")
@@ -63,7 +73,29 @@ func main() {
 	// Uncomment the code below to pass the first stage
 
 	port := flag.Int("port", 6379, "Port to listen on")
+	master := flag.String("replicaof", "", "Master port to listen to")
 	flag.Parse()
+
+	config = ServerConfig{
+		port: *port,
+	}
+
+	if master != nil {
+		masterHost, masterPortStr, ok := strings.Cut(*master, " ")
+		if !ok {
+			fmt.Println("Invalid master server, must be masterHost masterPort")
+			os.Exit(1)
+		}
+
+		masterPort, err := strconv.Atoi(masterPortStr)
+		if err != nil {
+			fmt.Println("Master port must be a number")
+			os.Exit(1)
+		}
+
+		config.masterHost = &masterHost
+		config.masterPort = &masterPort
+	}
 
 	l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", *port))
 	if err != nil {
