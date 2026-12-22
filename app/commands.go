@@ -98,6 +98,9 @@ func HandleCommand(args []string, queueCommands *bool, commandQueue *Queue[[]str
 	case "INFO":
 		return info(args)
 
+	case "REPLCONF":
+		return replconf(args)
+
 	default:
 		return EncodeSimpleError("ERR unknown Command")
 	}

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"strconv"
 	"strings"
 )
 
@@ -61,7 +60,7 @@ type MasterConfig struct {
 
 type ReplicaConfig struct {
 	masterHost string
-	masterPort int
+	masterPort string
 }
 
 var config ServerConfig
@@ -102,15 +101,9 @@ func main() {
 	var replicaConfig *ReplicaConfig = nil
 
 	if master != nil && *master != "" {
-		masterHost, masterPortStr, ok := strings.Cut(*master, " ")
+		masterHost, masterPort, ok := strings.Cut(*master, " ")
 		if !ok {
 			fmt.Println("Invalid master server, must be masterHost masterPort")
-			os.Exit(1)
-		}
-
-		masterPort, err := strconv.Atoi(masterPortStr)
-		if err != nil {
-			fmt.Println("Master port must be a number")
 			os.Exit(1)
 		}
 
@@ -136,16 +129,35 @@ func main() {
 	}
 
 	if config.replica != nil {
-		conn, err := net.Dial("tcp", fmt.Sprintf("%s:%d", config.replica.masterHost, config.replica.masterPort))
+
+		conn, err := net.Dial("tcp", net.JoinHostPort(config.replica.masterHost, config.replica.masterPort))
 		if err != nil {
 			fmt.Println("Failed to bind to master")
 			os.Exit(1)
 		}
+		defer conn.Close()
 
-		_, err = conn.Write([]byte(EncodeRESParray([]any{"PING"})))
+		conn.Write([]byte(EncodeRESParray([]any{"PING"})))
+
+		buffer := make([]byte, 1024)
+		_, err = conn.Read(buffer)
 		if err != nil {
-			fmt.Println("Error Writing to master", err.Error())
-			os.Exit(1)
+			fmt.Println("Error reading from master: ", err.Error())
+		}
+		if string(buffer) == "+PONG\r\n" {
+			conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.replica.masterPort})))
+			conn.Read(buffer)
+			if string(buffer) != "+OK\r\n" {
+				fmt.Println("Error replica listening port")
+				os.Exit(1)
+			}
+
+			conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "capa", "psync2"})))
+			conn.Read(buffer)
+			if string(buffer) != "+OK\r\n" {
+				fmt.Println("Error replica psync")
+				os.Exit(1)
+			}
 		}
 
 	}

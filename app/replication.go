@@ -27,3 +27,15 @@ func info(args []string) string {
 	}
 
 }
+
+func replconf(args []string) string {
+	if len(args) != 3 {
+		return ErrNumArgs
+	}
+
+	if args[1] != "listening-port" && args[1] != "capa" {
+		return ErrArgFormat
+	}
+
+	return EncodeSimpleString("OK")
+}
