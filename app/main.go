@@ -97,8 +97,9 @@ func main() {
 	config = ServerConfig{
 		port: *port,
 	}
-	masterConfig := MasterConfig{}
-	replicaConfig := ReplicaConfig{}
+
+	var masterConfig *MasterConfig = nil
+	var replicaConfig *ReplicaConfig = nil
 
 	if master != nil && *master != "" {
 		masterHost, masterPortStr, ok := strings.Cut(*master, " ")
@@ -120,8 +121,8 @@ func main() {
 		masterConfig.MasterReplOffset = 0
 	}
 
-	config.master = &masterConfig
-	config.replica = &replicaConfig
+	config.master = masterConfig
+	config.replica = replicaConfig
 
 	l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", *port))
 	if err != nil {
