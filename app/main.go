@@ -80,7 +80,7 @@ func main() {
 		port: *port,
 	}
 
-	if master != nil {
+	if *master != "" {
 		masterHost, masterPortStr, ok := strings.Cut(*master, " ")
 		if !ok {
 			fmt.Println("Invalid master server, must be masterHost masterPort")
