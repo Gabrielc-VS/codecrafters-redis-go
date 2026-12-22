@@ -141,22 +141,34 @@ func main() {
 
 		buffer := make([]byte, 1024)
 
-		conn.Read(buffer)
-		if string(buffer) != "+PONG\r\n" {
+		n, err := conn.Read(buffer)
+		if err != nil {
+			fmt.Println("Error reading from master: ", err.Error())
+			os.Exit(1)
+		}
+		if string(buffer[:n]) != "+PONG\r\n" {
 			fmt.Println("Error replica ping")
 			os.Exit(1)
 		}
 
 		conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.replica.masterPort})))
-		conn.Read(buffer)
-		if string(buffer) != "+OK\r\n" {
+		n, err = conn.Read(buffer)
+		if err != nil {
+			fmt.Println("Error reading from master: ", err.Error())
+			os.Exit(1)
+		}
+		if string(buffer[:n]) != "+OK\r\n" {
 			fmt.Println("Error replica listening port")
 			os.Exit(1)
 		}
 
 		conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "capa", "psync2"})))
-		conn.Read(buffer)
-		if string(buffer) != "+OK\r\n" {
+		n, err = conn.Read(buffer)
+		if err != nil {
+			fmt.Println("Error reading from master: ", err.Error())
+			os.Exit(1)
+		}
+		if string(buffer[:n]) != "+OK\r\n" {
 			fmt.Println("Error replica psync")
 			os.Exit(1)
 		}
