@@ -48,7 +48,7 @@ func handleConnection(conn net.Conn) {
 }
 
 type ServerConfig struct {
-	port    int
+	port    string
 	master  *MasterConfig
 	replica *ReplicaConfig
 }
@@ -89,7 +89,7 @@ func main() {
 
 	// Uncomment the code below to pass the first stage
 
-	port := flag.Int("port", 6379, "Port to listen on")
+	port := flag.String("port", "6379", "Port to listen on")
 	master := flag.String("replicaof", "", "Master port to listen to")
 	flag.Parse()
 
@@ -122,7 +122,7 @@ func main() {
 	config.master = masterConfig
 	config.replica = replicaConfig
 
-	l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", *port))
+	l, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", *port))
 	if err != nil {
 		fmt.Println("Failed to bind to port 6379")
 		os.Exit(1)
@@ -151,7 +151,7 @@ func main() {
 			os.Exit(1)
 		}
 
-		conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.replica.masterPort})))
+		conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.port})))
 		n, err = conn.Read(buffer)
 		if err != nil {
 			fmt.Println("Error reading from master: ", err.Error())
