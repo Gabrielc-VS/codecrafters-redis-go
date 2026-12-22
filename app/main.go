@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"net"
@@ -47,12 +49,28 @@ func handleConnection(conn net.Conn) {
 }
 
 type ServerConfig struct {
-	port       int
-	masterHost *string //optional
-	masterPort *int    //optional
+	port    int
+	master  *MasterConfig
+	replica *ReplicaConfig
+}
+
+type MasterConfig struct {
+	MasterReplID     string
+	MasterReplOffset int
+}
+
+type ReplicaConfig struct {
+	masterHost string
+	masterPort int
 }
 
 var config ServerConfig
+
+func generateRandomHex(length int) string {
+	bytes := make([]byte, length/2)
+	rand.Read(bytes) //can return error but never does
+	return hex.EncodeToString(bytes)
+}
 
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -79,8 +97,10 @@ func main() {
 	config = ServerConfig{
 		port: *port,
 	}
+	masterConfig := MasterConfig{}
+	replicaConfig := ReplicaConfig{}
 
-	if *master != "" {
+	if master != nil && *master != "" {
 		masterHost, masterPortStr, ok := strings.Cut(*master, " ")
 		if !ok {
 			fmt.Println("Invalid master server, must be masterHost masterPort")
@@ -93,9 +113,15 @@ func main() {
 			os.Exit(1)
 		}
 
-		config.masterHost = &masterHost
-		config.masterPort = &masterPort
+		replicaConfig.masterHost = masterHost
+		replicaConfig.masterPort = masterPort
+	} else {
+		masterConfig.MasterReplID = generateRandomHex(40)
+		masterConfig.MasterReplOffset = 0
 	}
+
+	config.master = &masterConfig
+	config.replica = &replicaConfig
 
 	l, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", *port))
 	if err != nil {
