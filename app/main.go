@@ -173,6 +173,16 @@ func main() {
 			os.Exit(1)
 		}
 
+		conn.Write([]byte(EncodeRESParray([]any{"PSYNC", "?", "-1"})))
+		n, err = conn.Read(buffer)
+		if err != nil {
+			fmt.Println("Error reading from master: ", err.Error())
+			os.Exit(1)
+		}
+		if !strings.Contains(string(buffer[:n]), "+FULLRESYNC") {
+			fmt.Println("Error psync")
+			os.Exit(1)
+		}
 	}
 
 	for {

@@ -39,3 +39,18 @@ func replconf(args []string) string {
 
 	return EncodeSimpleString("OK")
 }
+
+func psync(args []string) string {
+	if len(args) != 3 {
+		return ErrNumArgs
+	}
+
+	if args[1] == "?" && args[2] == "-1" {
+		if config.master == nil {
+			return EncodeSimpleError("Err asking for master information from replica")
+		}
+		return EncodeSimpleString(fmt.Sprintf("FULLRESYNC %s %d", config.master.MasterReplID, config.master.MasterReplOffset))
+	}
+
+	return ErrArgFormat
+}
