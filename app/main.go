@@ -118,6 +118,7 @@ func main() {
 			masterHost: masterHost,
 			masterPort: masterPort,
 		}
+
 	} else {
 		masterConfig = &MasterConfig{
 			MasterReplID:     generateRandomHex(40),
@@ -132,6 +133,21 @@ func main() {
 	if err != nil {
 		fmt.Println("Failed to bind to port 6379")
 		os.Exit(1)
+	}
+
+	if config.replica != nil {
+		conn, err := net.Dial("tcp", fmt.Sprintf("%s:%d", config.replica.masterHost, config.replica.masterPort))
+		if err != nil {
+			fmt.Println("Failed to bind to master")
+			os.Exit(1)
+		}
+
+		_, err = conn.Write([]byte(EncodeRESParray([]any{"PING"})))
+		if err != nil {
+			fmt.Println("Error Writing to master", err.Error())
+			os.Exit(1)
+		}
+
 	}
 
 	for {
