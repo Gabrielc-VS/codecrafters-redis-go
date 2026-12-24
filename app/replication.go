@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"net"
 	"os"
@@ -46,21 +47,64 @@ func replconf(args []string) string {
 }
 
 func psync(args []string) string {
+	fmt.Println("PSYNC")
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
+	fmt.Println("PSYNC")
 
 	if args[1] == "?" && args[2] == "-1" {
+		fmt.Println("PSYNC")
+
 		if config.master == nil {
+			fmt.Println("MASTER")
 			return EncodeSimpleError("Err asking for master information from replica")
 		}
+
 		return EncodeSimpleString(fmt.Sprintf("FULLRESYNC %s %d", config.master.MasterReplID, config.master.MasterReplOffset))
 	}
 
+	fmt.Println("FORMAT")
 	return ErrArgFormat
 }
 
-func handleReplice() {
+func createConfig() error {
+	port := flag.String("port", "6379", "Port to listen on")
+	master := flag.String("replicaof", "", "Master port to listen to")
+	flag.Parse()
+
+	config = ServerConfig{
+		port: *port,
+	}
+
+	var masterConfig *MasterConfig = nil
+	var replicaConfig *ReplicaConfig = nil
+
+	if master != nil && *master != "" {
+		masterHost, masterPort, ok := strings.Cut(*master, " ")
+		if !ok {
+			return fmt.Errorf("Invalid master server, must be masterHost masterPort")
+		}
+
+		replicaConfig = &ReplicaConfig{
+			masterHost: masterHost,
+			masterPort: masterPort,
+		}
+
+	} else {
+		masterConfig = &MasterConfig{
+			MasterReplID:     generateRandomHex(40),
+			MasterReplOffset: 0,
+		}
+	}
+
+	config.master = masterConfig
+	config.replica = replicaConfig
+
+	return nil
+}
+
+func handleReplica() error {
 	conn, err := net.Dial("tcp", net.JoinHostPort(config.replica.masterHost, config.replica.masterPort))
 	if err != nil {
 		fmt.Println("Failed to bind to master")
@@ -74,48 +118,38 @@ func handleReplice() {
 
 	n, err := conn.Read(buffer)
 	if err != nil {
-		fmt.Println("Error reading from master: ", err.Error())
-		os.Exit(1)
+		return fmt.Errorf("Error reading from master: ", err.Error())
 	}
 	if string(buffer[:n]) != "+PONG\r\n" {
-		fmt.Println("Error replica ping")
-		os.Exit(1)
+		return fmt.Errorf("Error replica ping")
 	}
 
 	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.port})))
 	n, err = conn.Read(buffer)
 	if err != nil {
-		fmt.Println("Error reading from master: ", err.Error())
-		os.Exit(1)
+		return fmt.Errorf("Error reading from master: ", err.Error())
 	}
 	if string(buffer[:n]) != "+OK\r\n" {
-		fmt.Println("Error replica listening port")
-		os.Exit(1)
+		return fmt.Errorf("Error replica listening port")
 	}
 
 	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "capa", "psync2"})))
 	n, err = conn.Read(buffer)
 	if err != nil {
-		fmt.Println("Error reading from master: ", err.Error())
-		os.Exit(1)
+		return fmt.Errorf("Error reading from master: ", err.Error())
 	}
 	if string(buffer[:n]) != "+OK\r\n" {
-		fmt.Println("Error replica psync")
-		os.Exit(1)
+		return fmt.Errorf("Error replica psync")
 	}
 
 	conn.Write([]byte(EncodeRESParray([]any{"PSYNC", "?", "-1"})))
 	n, err = conn.Read(buffer)
 	if err != nil {
-		fmt.Println("Error reading from master: ", err.Error())
-		os.Exit(1)
+		return fmt.Errorf("Error reading from master: ", err.Error())
 	}
 	if !strings.Contains(string(buffer[:n]), "+FULLRESYNC") {
-		fmt.Println("Error psync")
-		os.Exit(1)
+		return fmt.Errorf("Error psync")
 	}
-}
 
-func handleMaster() {
-
+	return nil
 }

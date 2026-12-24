@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
-	"flag"
 	"fmt"
 	"net"
 	"os"
-	"strings"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
@@ -89,47 +87,24 @@ func main() {
 
 	// Uncomment the code below to pass the first stage
 
-	port := flag.String("port", "6379", "Port to listen on")
-	master := flag.String("replicaof", "", "Master port to listen to")
-	flag.Parse()
-
-	config = ServerConfig{
-		port: *port,
+	err := createConfig()
+	if err != nil {
+		fmt.Println("Config error: ", err.Error())
+		os.Exit(1)
 	}
 
-	var masterConfig *MasterConfig = nil
-	var replicaConfig *ReplicaConfig = nil
-
-	if master != nil && *master != "" {
-		masterHost, masterPort, ok := strings.Cut(*master, " ")
-		if !ok {
-			fmt.Println("Invalid master server, must be masterHost masterPort")
-			os.Exit(1)
-		}
-
-		replicaConfig = &ReplicaConfig{
-			masterHost: masterHost,
-			masterPort: masterPort,
-		}
-
-	} else {
-		masterConfig = &MasterConfig{
-			MasterReplID:     generateRandomHex(40),
-			MasterReplOffset: 0,
-		}
-	}
-
-	config.master = masterConfig
-	config.replica = replicaConfig
-
-	l, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", *port))
+	l, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", config.port))
 	if err != nil {
 		fmt.Println("Failed to bind to port 6379")
 		os.Exit(1)
 	}
 
 	if config.replica != nil {
-		handleReplice()
+		err := handleReplica()
+		if err != nil {
+			fmt.Println("Replica error:", err.Error())
+			os.Exit(1)
+		}
 	}
 
 	for {
