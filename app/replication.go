@@ -1,6 +1,11 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"net"
+	"os"
+	"strings"
+)
 
 func info(args []string) string {
 	if len(args) != 2 {
@@ -53,4 +58,64 @@ func psync(args []string) string {
 	}
 
 	return ErrArgFormat
+}
+
+func handleReplice() {
+	conn, err := net.Dial("tcp", net.JoinHostPort(config.replica.masterHost, config.replica.masterPort))
+	if err != nil {
+		fmt.Println("Failed to bind to master")
+		os.Exit(1)
+	}
+	defer conn.Close()
+
+	conn.Write([]byte(EncodeRESParray([]any{"PING"})))
+
+	buffer := make([]byte, 1024)
+
+	n, err := conn.Read(buffer)
+	if err != nil {
+		fmt.Println("Error reading from master: ", err.Error())
+		os.Exit(1)
+	}
+	if string(buffer[:n]) != "+PONG\r\n" {
+		fmt.Println("Error replica ping")
+		os.Exit(1)
+	}
+
+	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.port})))
+	n, err = conn.Read(buffer)
+	if err != nil {
+		fmt.Println("Error reading from master: ", err.Error())
+		os.Exit(1)
+	}
+	if string(buffer[:n]) != "+OK\r\n" {
+		fmt.Println("Error replica listening port")
+		os.Exit(1)
+	}
+
+	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "capa", "psync2"})))
+	n, err = conn.Read(buffer)
+	if err != nil {
+		fmt.Println("Error reading from master: ", err.Error())
+		os.Exit(1)
+	}
+	if string(buffer[:n]) != "+OK\r\n" {
+		fmt.Println("Error replica psync")
+		os.Exit(1)
+	}
+
+	conn.Write([]byte(EncodeRESParray([]any{"PSYNC", "?", "-1"})))
+	n, err = conn.Read(buffer)
+	if err != nil {
+		fmt.Println("Error reading from master: ", err.Error())
+		os.Exit(1)
+	}
+	if !strings.Contains(string(buffer[:n]), "+FULLRESYNC") {
+		fmt.Println("Error psync")
+		os.Exit(1)
+	}
+}
+
+func handleMaster() {
+
 }
