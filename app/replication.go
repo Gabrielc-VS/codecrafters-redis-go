@@ -47,24 +47,19 @@ func replconf(args []string) string {
 }
 
 func psync(args []string) string {
-	fmt.Println("PSYNC")
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
-	fmt.Println("PSYNC")
 
 	if args[1] == "?" && args[2] == "-1" {
-		fmt.Println("PSYNC")
 
 		if config.master == nil {
-			fmt.Println("MASTER")
 			return EncodeSimpleError("Err asking for master information from replica")
 		}
 
 		return EncodeSimpleString(fmt.Sprintf("FULLRESYNC %s %d", config.master.MasterReplID, config.master.MasterReplOffset))
 	}
 
-	fmt.Println("FORMAT")
 	return ErrArgFormat
 }
 
@@ -117,6 +112,7 @@ func handleReplica() error {
 	buffer := make([]byte, 1024)
 
 	n, err := conn.Read(buffer)
+
 	if err != nil {
 		return fmt.Errorf("Error reading from master: ", err.Error())
 	}
@@ -126,6 +122,7 @@ func handleReplica() error {
 
 	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.port})))
 	n, err = conn.Read(buffer)
+
 	if err != nil {
 		return fmt.Errorf("Error reading from master: ", err.Error())
 	}
@@ -135,6 +132,7 @@ func handleReplica() error {
 
 	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "capa", "psync2"})))
 	n, err = conn.Read(buffer)
+
 	if err != nil {
 		return fmt.Errorf("Error reading from master: ", err.Error())
 	}

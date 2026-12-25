@@ -36,6 +36,7 @@ func handleConnection(conn net.Conn) {
 		}
 
 		output := HandleCommand(args, &queueCommands, &commandQueue)
+		fmt.Println("output:", output)
 
 		_, err = conn.Write([]byte(output))
 		if err != nil {
