@@ -49,7 +49,7 @@ func replconf(args []string) string {
 
 const EmptyRDB string = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
 
-func psync(args []string) string { //command response, file response
+func psync(conn net.Conn, args []string) string { //command response, file response
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
@@ -65,8 +65,11 @@ func psync(args []string) string { //command response, file response
 			return EncodeSimpleError("Error Reading RBB file")
 		}
 
+		offset := config.master.MasterReplOffset
+		addReplConn(conn)
+
 		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n%s",
-			config.master.MasterReplID, config.master.MasterReplOffset,
+			config.master.MasterReplID, offset,
 			len(binary), string(binary)) //file
 	}
 
@@ -81,6 +84,14 @@ func readRDB() ([]byte, error) {
 	}
 
 	return binary, nil
+}
+
+func addReplConn(conn net.Conn) {
+	config.master.replConnMutex.Lock()
+	config.master.replConns = append(config.master.replConns, conn)
+	config.master.replConnMutex.Unlock()
+
+	config.master.MasterReplOffset += 1
 }
 
 func createConfig() error {

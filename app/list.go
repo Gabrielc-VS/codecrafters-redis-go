@@ -168,12 +168,7 @@ func lrange(args []string) string {
 		list = list[start : stop+1]
 	}
 
-	anyArray := make([]any, len(list))
-	for i, s := range list {
-		anyArray[i] = s
-	}
-
-	return EncodeRESParray(anyArray)
+	return EncodeRESParray(stringToAnyArray(list))
 }
 
 func llen(args []string) string {
@@ -213,11 +208,7 @@ func lpop(args []string) string {
 		}
 
 		numPops = min(numPops, len(list))
-		valueArray := make([]any, numPops)
-
-		for i := 0; i < numPops; i++ {
-			valueArray[i] = list[i]
-		}
+		valueArray := stringToAnyArray(list[:numPops])
 
 		WriteToMap(key, slices.Delete(list, 0, numPops))
 		return EncodeRESParray(valueArray)

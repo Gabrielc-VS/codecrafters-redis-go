@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"sync"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
@@ -35,7 +36,7 @@ func handleConnection(conn net.Conn) {
 			continue
 		}
 
-		output := HandleCommand(args, &queueCommands, &commandQueue)
+		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
 		fmt.Println("output:", output)
 
 		_, err = conn.Write([]byte(output))
@@ -55,6 +56,9 @@ type ServerConfig struct {
 type MasterConfig struct {
 	MasterReplID     string
 	MasterReplOffset int
+
+	replConnMutex sync.Mutex
+	replConns     []net.Conn
 }
 
 type ReplicaConfig struct {
@@ -71,23 +75,6 @@ func generateRandomHex(length int) string {
 }
 
 func main() {
-	// You can use print statements as follows for debugging, they'll be visible when running tests.
-	// fmt.Println("Logs from your program will appear here!")
-	// array, err := RESP_Parser("*2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n")
-	// if err != nil {
-	// 	fmt.Println(err.Error())
-	// 	return
-	// }
-
-	// for i := 0; i < len(array); i++ {
-	// 	fmt.Printf("array value %d: %v\n", i, array[i])
-	// }
-
-	// echo(nil, array)
-	// return
-
-	// Uncomment the code below to pass the first stage
-
 	err := createConfig()
 	if err != nil {
 		fmt.Println("Config error: ", err.Error())
