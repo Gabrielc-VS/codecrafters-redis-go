@@ -60,18 +60,27 @@ func psync(args []string) string { //command response, file response
 			return EncodeSimpleError("Err asking for master information from replica")
 		}
 
-		binary, err := base64.StdEncoding.DecodeString(EmptyRDB)
+		binary, err := readRDB()
 		if err != nil {
-			return EncodeSimpleError("Unable to decode RDB file")
+			return EncodeSimpleError("Error Reading RBB file")
 		}
 
-		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n",
+		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n%s",
 			config.master.MasterReplID, config.master.MasterReplOffset,
 			len(binary), string(binary)) //file
 	}
 
 	return ErrArgFormat
 
+}
+
+func readRDB() ([]byte, error) {
+	binary, err := base64.StdEncoding.DecodeString(EmptyRDB)
+	if err != nil {
+		return nil, err
+	}
+
+	return binary, nil
 }
 
 func createConfig() error {
