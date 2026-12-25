@@ -30,6 +30,29 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 	command := args[0]
 
 	switch command {
+	//optimisticLoading
+	case "MULTI":
+		return multi(args, queueCommands)
+
+	case "EXEC":
+		return exec(conn, args, queueCommands, commandQueue)
+
+	case "DISCARD":
+		return discard(args, queueCommands, commandQueue)
+
+	case "WATCH":
+		return watch(args, queueCommands)
+
+	case "UNWATCH":
+		return unwatch(args, queueCommands)
+	}
+
+	if *queueCommands {
+		commandQueue.Enqueue(args)
+		return EncodeSimpleString("QUEUED")
+	}
+
+	switch command {
 	//write commands
 	case "SET":
 		writeCommand(args)
@@ -59,29 +82,7 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 		writeCommand(args)
 		return incr(args)
 
-	//normal commands
-	case "MULTI":
-		return multi(args, queueCommands)
-
-	case "EXEC":
-		return exec(conn, args, queueCommands, commandQueue)
-
-	case "DISCARD":
-		return discard(args, queueCommands, commandQueue)
-
-	case "WATCH":
-		return watch(args, queueCommands)
-
-	case "UNWATCH":
-		return unwatch(args, queueCommands)
-	}
-
-	if *queueCommands {
-		commandQueue.Enqueue(args)
-		return EncodeSimpleString("QUEUED")
-	}
-
-	switch command {
+	//read commands
 	case "PING":
 		return ping(args)
 
