@@ -65,7 +65,9 @@ func psync(args []string) string { //command response, file response
 			return EncodeSimpleError("Unable to decode RDB file")
 		}
 
-		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d", config.master.MasterReplID, config.master.MasterReplOffset, len(binary), string(binary))
+		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n",
+			config.master.MasterReplID, config.master.MasterReplOffset,
+			len(binary), string(binary)) //file
 	}
 
 	return ErrArgFormat
