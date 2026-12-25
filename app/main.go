@@ -88,7 +88,14 @@ func main() {
 	}
 
 	if config.replica != nil {
-		err := handleReplica()
+		conn, err := net.Dial("tcp", net.JoinHostPort(config.replica.masterHost, config.replica.masterPort))
+		if err != nil {
+			fmt.Println("Failed to bind to master")
+			os.Exit(1)
+		}
+		defer closeConnection(conn)
+
+		err = handleReplica(conn)
 		if err != nil {
 			fmt.Println("Replica error:", err.Error())
 			os.Exit(1)

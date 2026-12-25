@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"net"
-	"os"
+	"slices"
 	"strings"
 )
 
@@ -130,14 +130,7 @@ func createConfig() error {
 	return nil
 }
 
-func handleReplica() error {
-	conn, err := net.Dial("tcp", net.JoinHostPort(config.replica.masterHost, config.replica.masterPort))
-	if err != nil {
-		fmt.Println("Failed to bind to master")
-		os.Exit(1)
-	}
-	defer conn.Close()
-
+func handleReplica(conn net.Conn) error {
 	conn.Write([]byte(EncodeRESParray([]any{"PING"})))
 
 	buffer := make([]byte, 1024)
@@ -181,4 +174,13 @@ func handleReplica() error {
 	}
 
 	return nil
+}
+
+func closeConnection(conn net.Conn) {
+	for i, replConn := range config.master.replConns {
+		if replConn == conn {
+			slices.Delete(config.master.replConns, i, 1)
+		}
+	}
+	conn.Close()
 }
