@@ -101,7 +101,7 @@ func HandleCommand(args []string, queueCommands *bool, commandQueue *Queue[[]str
 	case "REPLCONF":
 		return replconf(args)
 
-	case "PSYNC":
+	case "PSYNC": // this is unique because it has 2 returns
 		return psync(args)
 
 	default:

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"flag"
 	"fmt"
 	"net"
@@ -46,7 +47,9 @@ func replconf(args []string) string {
 	return EncodeSimpleString("OK")
 }
 
-func psync(args []string) string {
+const EmptyRDB string = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
+
+func psync(args []string) string { //command response, file response
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
@@ -57,10 +60,16 @@ func psync(args []string) string {
 			return EncodeSimpleError("Err asking for master information from replica")
 		}
 
-		return EncodeSimpleString(fmt.Sprintf("FULLRESYNC %s %d", config.master.MasterReplID, config.master.MasterReplOffset))
+		binary, err := base64.StdEncoding.DecodeString(EmptyRDB)
+		if err != nil {
+			return EncodeSimpleError("Unable to decode RDB file")
+		}
+
+		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d", config.master.MasterReplID, config.master.MasterReplOffset, len(binary), string(binary))
 	}
 
 	return ErrArgFormat
+
 }
 
 func createConfig() error {
