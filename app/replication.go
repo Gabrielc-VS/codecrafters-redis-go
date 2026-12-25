@@ -91,7 +91,7 @@ func addReplConn(conn net.Conn) {
 	config.master.replConns = append(config.master.replConns, conn)
 	config.master.replConnMutex.Unlock()
 
-	config.master.MasterReplOffset += 1
+	// config.master.MasterReplOffset += 1
 }
 
 func createConfig() error {
