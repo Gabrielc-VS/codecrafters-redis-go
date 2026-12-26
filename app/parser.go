@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"strconv"
 )
@@ -57,7 +58,50 @@ func EncodeSimpleError(input string) string {
 	return fmt.Sprintf("-%s\r\n", input)
 }
 
-// I only saw now that input will always be array of bulk strings
+func Parser(reader *bufio.Reader) (args []string, err error) {
+	line, err := reader.ReadString('\n')
+	if err != nil {
+		return nil, err
+	}
+	if line[0] != '*' {
+		return nil, fmt.Errorf("Invalid RESP array")
+	}
+
+	size, err := strconv.Atoi(line[1 : len(line)-2]) // skip prefix and \r\n
+	if err != nil {
+		return nil, err
+	}
+
+	args = make([]string, 0)
+	for i := 0; i < size; i++ {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return nil, err
+		}
+
+		if line[0] != '$' {
+			return nil, fmt.Errorf("Invalid RESP array value")
+		}
+		size, err := strconv.Atoi(line[1 : len(line)-2]) // skip prefix and \r\n
+		if err != nil {
+			return nil, err
+		}
+
+		line, err = reader.ReadString('\n')
+		if err != nil {
+			return nil, err
+		}
+
+		if size != len(line)-2 {
+			return nil, fmt.Errorf("Invalid RESP size and actual size")
+		}
+
+		args = append(args, line[:len(line)-2])
+	}
+
+	return args, nil
+}
+
 func RESP_Parser(input string) (output []string, err error) {
 	if input[0] != '*' {
 		return nil, fmt.Errorf("Invalid RESP array")

@@ -1,6 +1,9 @@
 package main
 
-import "net"
+import (
+	"fmt"
+	"net"
+)
 
 type Queue[T any] struct {
 	items []T
@@ -113,10 +116,11 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 	case "REPLCONF":
 		return replconf(args)
 
-	case "PSYNC": // this is unique because it has 2 returns
+	case "PSYNC":
 		return psync(conn, args)
 
 	default:
+		fmt.Println("Unknown command:", command)
 		return EncodeSimpleError("ERR unknown Command")
 	}
 

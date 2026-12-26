@@ -1,7 +1,7 @@
 package main
 
 import (
-	"bytes"
+	"bufio"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -10,40 +10,31 @@ import (
 	"sync"
 )
 
-// Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
-var _ = net.Listen
-var _ = os.Exit
+func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
+	defer conn.Close()
 
-func handleConnection(conn net.Conn) {
 	var commandQueue Queue[[]string]
 	queueCommands := false //per connection
 
 	for {
-		buffer := make([]byte, 1024)
-		_, err := conn.Read(buffer)
-		if err != nil {
-			fmt.Println("Error reading from client: ", err.Error())
-			continue
-		}
-
-		args, err := RESP_Parser(string(bytes.ReplaceAll(buffer, []byte{0}, []byte{})))
+		args, err := Parser(reader)
 		if err != nil {
 			fmt.Println("Parser error: ", err.Error())
-			continue
+			return
 		}
 
-		if len(args) < 1 {
+		if len(args) == 0 {
 			continue
 		}
 
 		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
-		fmt.Println("output:", output)
 
-		_, err = conn.Write([]byte(output))
-		if err != nil {
-			fmt.Println("Error Writing to client: ", err.Error())
+		if !fromMaster {
+			_, err = conn.Write([]byte(output))
+			if err != nil {
+				fmt.Println("Error Writing to client: ", err.Error())
+			}
 		}
-
 	}
 }
 
@@ -93,13 +84,17 @@ func main() {
 			fmt.Println("Failed to bind to master")
 			os.Exit(1)
 		}
-		defer closeConnection(conn)
 
-		err = handleReplica(conn)
+		reader, err := configureReplica(conn)
 		if err != nil {
 			fmt.Println("Replica error:", err.Error())
 			os.Exit(1)
 		}
+
+		go handleConnection(conn, reader, true)
+
+	} else if config.master != nil {
+
 	}
 
 	for {
@@ -109,7 +104,6 @@ func main() {
 			os.Exit(1)
 		}
 
-		go handleConnection(conn)
+		go handleConnection(conn, bufio.NewReader(conn), false)
 	}
-
 }

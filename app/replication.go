@@ -1,11 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"encoding/base64"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -50,6 +53,7 @@ func replconf(args []string) string {
 const EmptyRDB string = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
 
 func psync(conn net.Conn, args []string) string { //command response, file response
+	fmt.Println("TESTING")
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
@@ -65,11 +69,11 @@ func psync(conn net.Conn, args []string) string { //command response, file respo
 			return EncodeSimpleError("Error Reading RBB file")
 		}
 
-		offset := config.master.MasterReplOffset
+		fmt.Println("add conn")
 		addReplConn(conn)
 
 		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n%s",
-			config.master.MasterReplID, offset,
+			config.master.MasterReplID, config.master.MasterReplOffset,
 			len(binary), string(binary)) //file
 	}
 
@@ -87,6 +91,7 @@ func readRDB() ([]byte, error) {
 }
 
 func addReplConn(conn net.Conn) {
+	fmt.Println("ADD CONN")
 	config.master.replConnMutex.Lock()
 	config.master.replConns = append(config.master.replConns, conn)
 	config.master.replConnMutex.Unlock()
@@ -130,50 +135,56 @@ func createConfig() error {
 	return nil
 }
 
-func handleReplica(conn net.Conn) error {
-	conn.Write([]byte(EncodeRESParray([]any{"PING"})))
+func configureReplica(conn net.Conn) (*bufio.Reader, error) {
+	reader := bufio.NewReader(conn)
 
-	buffer := make([]byte, 1024)
+	sendCommand := func(args []any, expectedResponse string) error {
+		if _, err := conn.Write([]byte(EncodeRESParray(args))); err != nil {
+			return err
+		}
 
-	n, err := conn.Read(buffer)
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return err
+		}
 
+		if !strings.HasPrefix(line, expectedResponse) {
+			return fmt.Errorf("Unexpected response")
+		}
+
+		return nil
+	}
+
+	if err := sendCommand([]any{"PING"}, "+PONG"); err != nil {
+		return nil, err
+	}
+
+	if err := sendCommand([]any{"REPLCONF", "listening-port", config.port}, "+OK"); err != nil {
+		return nil, err
+	}
+
+	if err := sendCommand([]any{"REPLCONF", "capa", "psync2"}, "+OK"); err != nil {
+		return nil, err
+	}
+
+	if err := sendCommand([]any{"PSYNC", "?", "-1"}, "+FULLRESYNC"); err != nil {
+		return nil, err
+	}
+
+	line, err := reader.ReadString('\n')
 	if err != nil {
-		return fmt.Errorf("Error reading from master: ", err.Error())
+		return nil, err
 	}
-	if string(buffer[:n]) != "+PONG\r\n" {
-		return fmt.Errorf("Error replica ping")
-	}
-
-	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "listening-port", config.port})))
-	n, err = conn.Read(buffer)
-
-	if err != nil {
-		return fmt.Errorf("Error reading from master: ", err.Error())
-	}
-	if string(buffer[:n]) != "+OK\r\n" {
-		return fmt.Errorf("Error replica listening port")
+	if line[0] != '$' {
+		return nil, fmt.Errorf("Invalid prefix")
 	}
 
-	conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "capa", "psync2"})))
-	n, err = conn.Read(buffer)
-
-	if err != nil {
-		return fmt.Errorf("Error reading from master: ", err.Error())
-	}
-	if string(buffer[:n]) != "+OK\r\n" {
-		return fmt.Errorf("Error replica psync")
+	length, err := strconv.Atoi(strings.TrimSpace(line[1:]))
+	if _, err := io.CopyN(io.Discard, reader, int64(length)); err != nil {
+		return nil, err
 	}
 
-	conn.Write([]byte(EncodeRESParray([]any{"PSYNC", "?", "-1"})))
-	n, err = conn.Read(buffer)
-	if err != nil {
-		return fmt.Errorf("Error reading from master: ", err.Error())
-	}
-	if !strings.Contains(string(buffer[:n]), "+FULLRESYNC") {
-		return fmt.Errorf("Error psync")
-	}
-
-	return nil
+	return reader, nil
 }
 
 func closeConnection(conn net.Conn) {
