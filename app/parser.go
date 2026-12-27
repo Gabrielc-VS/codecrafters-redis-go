@@ -35,19 +35,21 @@ func EncodeRESParray(input []any) string {
 		switch value := input[i].(type) {
 		case string:
 			output += EncodeBulkString(value)
-			break
 
 		case int:
 			output += EncodeRESPint(int64(value))
-			break
+
+		case int64:
+			output += EncodeRESPint(int64(value))
+
+		case uint64:
+			output += EncodeRESPint(int64(value))
 
 		case []any:
 			output += EncodeRESParray(value)
-			break
 
 		default:
 			output += NULLBULKSTRING
-			break
 		}
 	}
 
@@ -58,48 +60,55 @@ func EncodeSimpleError(input string) string {
 	return fmt.Sprintf("-%s\r\n", input)
 }
 
-func Parser(reader *bufio.Reader) (args []string, err error) {
+func Parser(reader *bufio.Reader) (args []string, bytes uint64, err error) {
+	bytes = 0
+
 	line, err := reader.ReadString('\n')
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if line[0] != '*' {
-		return nil, fmt.Errorf("Invalid RESP array")
+		return nil, 0, fmt.Errorf("Invalid RESP array")
 	}
+
+	bytes += uint64(len(line))
 
 	size, err := strconv.Atoi(line[1 : len(line)-2]) // skip prefix and \r\n
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	args = make([]string, 0)
 	for i := 0; i < size; i++ {
 		line, err := reader.ReadString('\n')
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 
 		if line[0] != '$' {
-			return nil, fmt.Errorf("Invalid RESP array value")
+			return nil, 0, fmt.Errorf("Invalid RESP array value")
 		}
+		bytes += uint64(len(line))
+
 		size, err := strconv.Atoi(line[1 : len(line)-2]) // skip prefix and \r\n
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 
 		line, err = reader.ReadString('\n')
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 
 		if size != len(line)-2 {
-			return nil, fmt.Errorf("Invalid RESP size and actual size")
+			return nil, 0, fmt.Errorf("Invalid RESP size and actual size")
 		}
+		bytes += uint64(len(line))
 
 		args = append(args, line[:len(line)-2])
 	}
 
-	return args, nil
+	return args, bytes, nil
 }
 
 func RESP_Parser(input string) (output []string, err error) {

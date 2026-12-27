@@ -39,7 +39,6 @@ func info(args []string) string {
 }
 
 func replconf(args []string) string {
-	fmt.Println("replconf")
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
@@ -50,8 +49,9 @@ func replconf(args []string) string {
 	case "capa":
 		return EncodeSimpleString("OK")
 	case "GETACK":
-		if args[2] == "*" {
-			return EncodeRESParray([]any{"REPLCONF", "ACK", "0"})
+		if args[2] == "*" && config.replica != nil {
+			fmt.Printf("replconf offset: %d", config.replica.offset)
+			return EncodeRESParray([]any{"REPLCONF", "ACK", config.replica.offset})
 		}
 
 		return ErrArgFormat
@@ -65,7 +65,6 @@ func replconf(args []string) string {
 const EmptyRDB string = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
 
 func psync(conn net.Conn, args []string) string { //command response, file response
-	fmt.Println("TESTING")
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
@@ -81,7 +80,6 @@ func psync(conn net.Conn, args []string) string { //command response, file respo
 			return EncodeSimpleError("Error Reading RBB file")
 		}
 
-		fmt.Println("add conn")
 		addReplConn(conn)
 
 		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n%s",
@@ -103,7 +101,6 @@ func readRDB() ([]byte, error) {
 }
 
 func addReplConn(conn net.Conn) {
-	fmt.Println("ADD CONN")
 	config.master.replConnMutex.Lock()
 	config.master.replConns = append(config.master.replConns, conn)
 	config.master.replConnMutex.Unlock()

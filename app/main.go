@@ -17,7 +17,8 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 	queueCommands := false //per connection
 
 	for {
-		args, err := Parser(reader)
+		args, bytes, err := Parser(reader)
+		fmt.Printf("Bytes read:%d\n", bytes)
 		if err != nil {
 			fmt.Println("Parser error: ", err.Error())
 			return
@@ -28,6 +29,9 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 		}
 
 		isGetAck := len(args) == 3 && args[1] == "GETACK"
+		if config.replica != nil {
+			config.replica.offset += bytes
+		}
 
 		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
 
@@ -57,6 +61,8 @@ type MasterConfig struct {
 type ReplicaConfig struct {
 	masterHost string
 	masterPort string
+
+	offset uint64 //count of command bytes
 }
 
 var config ServerConfig
