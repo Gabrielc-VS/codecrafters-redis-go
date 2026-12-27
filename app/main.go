@@ -39,7 +39,7 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 			}
 		}
 
-		if config.replica != nil && !isGetAck {
+		if config.replica != nil {
 			config.replica.offset += bytes
 		}
 	}
