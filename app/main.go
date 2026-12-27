@@ -2,23 +2,23 @@ package main
 
 import (
 	"bufio"
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"net"
 	"os"
-	"sync"
 )
 
 func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 	defer conn.Close()
 
+	//queue of commands if we have MULTI active
 	var commandQueue Queue[[]string]
-	queueCommands := false //per connection
+	//queue Command flag
+	queueCommands := false
 
-	for {
+	for { //constantly read any info from the user
+
+		//parse the input into RESP array values and get the no. bytes of input
 		args, bytes, err := Parser(reader)
-		fmt.Printf("Bytes read:%d\n", bytes)
 		if err != nil {
 			fmt.Println("Parser error: ", err.Error())
 			return
@@ -28,10 +28,13 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 			continue
 		}
 
+		//flag for special replica output of GETACK command
 		isGetAck := len(args) == 3 && args[1] == "GETACK"
 
+		//get the commandOutput
 		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
 
+		//only output if not a propagation, unless getAck command
 		if !fromMaster || isGetAck {
 			_, err = conn.Write([]byte(output))
 			if err != nil {
@@ -39,73 +42,27 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 			}
 		}
 
-		if config.replica != nil {
-			config.replica.offset += bytes
-		}
+		//calculate offset, must be done at the end to ensure only handled commands are counted
+		config.offset += bytes
 	}
 }
 
-type ServerConfig struct {
-	port    string
-	master  *MasterConfig
-	replica *ReplicaConfig
-}
-
-type MasterConfig struct {
-	MasterReplID     string
-	MasterReplOffset int
-
-	replConnMutex sync.Mutex
-	replConns     []net.Conn
-}
-
-type ReplicaConfig struct {
-	masterHost string
-	masterPort string
-
-	offset uint64 //count of command bytes
-}
-
-var config ServerConfig
-
-func generateRandomHex(length int) string {
-	bytes := make([]byte, length/2)
-	rand.Read(bytes) //can return error but never does
-	return hex.EncodeToString(bytes)
-}
-
 func main() {
-	err := createConfig()
-	if err != nil {
+	//create server specific config
+	//also establishes propagation connection with master if it is a replica
+	if err := createConfig(); err != nil {
 		fmt.Println("Config error: ", err.Error())
 		os.Exit(1)
 	}
 
+	//create a listener for the server
 	l, err := net.Listen("tcp", net.JoinHostPort("0.0.0.0", config.port))
 	if err != nil {
 		fmt.Println("Failed to bind to port 6379")
 		os.Exit(1)
 	}
 
-	if config.replica != nil {
-		conn, err := net.Dial("tcp", net.JoinHostPort(config.replica.masterHost, config.replica.masterPort))
-		if err != nil {
-			fmt.Println("Failed to bind to master")
-			os.Exit(1)
-		}
-
-		reader, err := configureReplica(conn)
-		if err != nil {
-			fmt.Println("Replica error:", err.Error())
-			os.Exit(1)
-		}
-
-		go handleConnection(conn, reader, true)
-
-	} else if config.master != nil {
-
-	}
-
+	//accept multiple connections on the server
 	for {
 		conn, err := l.Accept()
 		if err != nil {

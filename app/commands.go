@@ -58,31 +58,31 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 	switch command {
 	//write commands
 	case "SET":
-		writeCommand(args)
+		propagateCommand(args)
 		return set(args)
 
 	case "RPUSH":
-		writeCommand(args)
+		propagateCommand(args)
 		return rpush(args)
 
 	case "LPUSH":
-		writeCommand(args)
+		propagateCommand(args)
 		return lpush(args)
 
 	case "LPOP":
-		writeCommand(args)
+		propagateCommand(args)
 		return lpop(args)
 
 	case "BLPOP":
-		writeCommand(args)
+		propagateCommand(args)
 		return blpop(args)
 
 	case "XADD":
-		writeCommand(args)
+		propagateCommand(args)
 		return xadd(args)
 
 	case "INCR":
-		writeCommand(args)
+		propagateCommand(args)
 		return incr(args)
 
 	//read commands
@@ -129,21 +129,12 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 
 }
 
-func writeCommand(args []string) {
+func propagateCommand(args []string) {
 	if config.master != nil {
-		for _, conn := range config.master.replConns {
+		for _, conn := range config.master.replicas {
 			conn.Write([]byte(EncodeRESParray(stringToAnyArray(args))))
 		}
 	}
-}
-
-func stringToAnyArray(stringArray []string) []any {
-	output := make([]any, len(stringArray))
-	for i, value := range stringArray {
-		output[i] = value
-	}
-
-	return output
 }
 
 func ping(args []string) string {

@@ -2,12 +2,8 @@ package main
 
 import (
 	"bufio"
-	"encoding/base64"
-	"flag"
 	"fmt"
-	"io"
 	"net"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -50,9 +46,8 @@ func replconf(args []string) string {
 	case "capa":
 		return EncodeSimpleString("OK")
 	case "GETACK":
-		if args[2] == "*" && config.replica != nil {
-			fmt.Printf("replconf offset: %d", config.replica.offset)
-			return EncodeRESParray([]any{"REPLCONF", "ACK", fmt.Sprintf("%d", config.replica.offset)})
+		if args[2] == "*" {
+			return EncodeRESParray([]any{"REPLCONF", "ACK", fmt.Sprintf("%d", config.offset)})
 		}
 
 		return ErrArgFormat
@@ -81,7 +76,7 @@ func psync(conn net.Conn, args []string) string { //command response, file respo
 			return EncodeSimpleError("Error Reading RBB file")
 		}
 
-		addReplConn(conn)
+		addReplica(conn)
 
 		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n%s",
 			config.master.MasterReplID, config.master.MasterReplOffset,
@@ -116,124 +111,60 @@ func wait(args []string) string {
 	timeout := start.Add(time.Duration(ms) * time.Millisecond)
 
 	for timeout.After(time.Now()) {
-		if len(config.master.replConns) == numReplicas {
-			return EncodeRESPint(int64(len(config.master.replConns)))
+
+		validReplicas := 0
+		for _, conn := range config.master.replicas {
+			offset, err := getReplicaOffset(conn)
+			if err != nil {
+				return EncodeSimpleString(err.Error())
+			}
+
+			if offset == config.offset {
+				validReplicas += 1
+			}
+
+		}
+
+		if validReplicas == numReplicas {
+			return EncodeRESPint(int64(len(config.master.replicas)))
 		}
 	}
 
-	return EncodeRESPint(int64(len(config.master.replConns)))
+	return EncodeRESPint(int64(len(config.master.replicas)))
 }
 
-func readRDB() ([]byte, error) {
-	binary, err := base64.StdEncoding.DecodeString(EmptyRDB)
-	if err != nil {
-		return nil, err
+func getReplicaOffset(conn net.Conn) (uint64, error) {
+	if _, err := conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "GETACK", "*"}))); err != nil {
+		return 0, err
 	}
 
-	return binary, nil
-}
-
-func addReplConn(conn net.Conn) {
-	config.master.replConnMutex.Lock()
-	config.master.replConns = append(config.master.replConns, conn)
-	config.master.replConnMutex.Unlock()
-
-	// config.master.MasterReplOffset += 1
-}
-
-func createConfig() error {
-	port := flag.String("port", "6379", "Port to listen on")
-	master := flag.String("replicaof", "", "Master port to listen to")
-	flag.Parse()
-
-	config = ServerConfig{
-		port: *port,
-	}
-
-	var masterConfig *MasterConfig = nil
-	var replicaConfig *ReplicaConfig = nil
-
-	if master != nil && *master != "" {
-		masterHost, masterPort, ok := strings.Cut(*master, " ")
-		if !ok {
-			return fmt.Errorf("Invalid master server, must be masterHost masterPort")
-		}
-
-		replicaConfig = &ReplicaConfig{
-			masterHost: masterHost,
-			masterPort: masterPort,
-		}
-
-	} else {
-		masterConfig = &MasterConfig{
-			MasterReplID:     generateRandomHex(40),
-			MasterReplOffset: 0,
-		}
-	}
-
-	config.master = masterConfig
-	config.replica = replicaConfig
-
-	return nil
-}
-
-func configureReplica(conn net.Conn) (*bufio.Reader, error) {
 	reader := bufio.NewReader(conn)
-
-	sendCommand := func(args []any, expectedResponse string) error {
-		if _, err := conn.Write([]byte(EncodeRESParray(args))); err != nil {
-			return err
-		}
-
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			return err
-		}
-
-		if !strings.HasPrefix(line, expectedResponse) {
-			return fmt.Errorf("Unexpected response")
-		}
-
-		return nil
-	}
-
-	if err := sendCommand([]any{"PING"}, "+PONG"); err != nil {
-		return nil, err
-	}
-
-	if err := sendCommand([]any{"REPLCONF", "listening-port", config.port}, "+OK"); err != nil {
-		return nil, err
-	}
-
-	if err := sendCommand([]any{"REPLCONF", "capa", "psync2"}, "+OK"); err != nil {
-		return nil, err
-	}
-
-	if err := sendCommand([]any{"PSYNC", "?", "-1"}, "+FULLRESYNC"); err != nil {
-		return nil, err
-	}
 
 	line, err := reader.ReadString('\n')
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	if line[0] != '$' {
-		return nil, fmt.Errorf("Invalid prefix")
-	}
-
-	length, err := strconv.Atoi(strings.TrimSpace(line[1:]))
-	if _, err := io.CopyN(io.Discard, reader, int64(length)); err != nil {
-		return nil, err
+	if !strings.HasPrefix(line, "REPLCONF") {
+		return 0, fmt.Errorf("Unexpected response")
 	}
 
-	return reader, nil
-}
-
-func closeConnection(conn net.Conn) {
-	for i, replConn := range config.master.replConns {
-		if replConn == conn {
-			slices.Delete(config.master.replConns, i, 1)
-		}
+	line, err = reader.ReadString('\n')
+	if err != nil {
+		return 0, err
 	}
-	conn.Close()
+	if !strings.HasPrefix(line, "ACK") {
+		return 0, fmt.Errorf("Unexpected response")
+	}
+
+	line, err = reader.ReadString('\n')
+	if err != nil {
+		return 0, err
+	}
+
+	offset, err := strconv.Atoi(line)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint64(offset), nil
 }
