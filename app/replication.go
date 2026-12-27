@@ -56,13 +56,10 @@ func replconf(args []string) string {
 
 		return ErrArgFormat
 
-		break
-
 	default:
 		return ErrArgFormat
 	}
 
-	return ErrArgFormat
 }
 
 const EmptyRDB string = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="

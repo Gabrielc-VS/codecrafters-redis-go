@@ -27,9 +27,11 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 			continue
 		}
 
+		isGetAck := len(args) == 3 && args[1] == "GETACK"
+
 		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
 
-		if !fromMaster {
+		if !fromMaster || isGetAck {
 			_, err = conn.Write([]byte(output))
 			if err != nil {
 				fmt.Println("Error Writing to client: ", err.Error())
