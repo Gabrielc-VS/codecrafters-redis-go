@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func info(args []string) string {
@@ -89,6 +90,38 @@ func psync(conn net.Conn, args []string) string { //command response, file respo
 
 	return ErrArgFormat
 
+}
+
+func wait(args []string) string {
+	if len(args) != 3 {
+		return ErrNumArgs
+	}
+
+	if config.master == nil {
+		return EncodeSimpleError("Invalid server type, must be master")
+	}
+
+	start := time.Now()
+
+	numReplicas, err := strconv.Atoi(args[1])
+	if err != nil {
+		return ErrArgType
+	}
+
+	ms, err := strconv.Atoi(args[2])
+	if err != nil {
+		return ErrArgType
+	}
+
+	timeout := start.Add(time.Duration(ms) * time.Millisecond)
+
+	for timeout.After(time.Now()) {
+		if len(config.master.replConns) == numReplicas {
+			return EncodeRESPint(int64(len(config.master.replConns)))
+		}
+	}
+
+	return EncodeRESPint(int64(len(config.master.replConns)))
 }
 
 func readRDB() ([]byte, error) {

@@ -119,6 +119,9 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 	case "PSYNC":
 		return psync(conn, args)
 
+	case "WAIT":
+		return wait(args)
+
 	default:
 		fmt.Println("Unknown command:", command)
 		return EncodeSimpleError("ERR unknown Command")
