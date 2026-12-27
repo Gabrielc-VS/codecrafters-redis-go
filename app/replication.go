@@ -51,7 +51,7 @@ func replconf(args []string) string {
 	case "GETACK":
 		if args[2] == "*" && config.replica != nil {
 			fmt.Printf("replconf offset: %d", config.replica.offset)
-			return EncodeRESParray([]any{"REPLCONF", "ACK", strconv.FormatUint(config.replica.offset, 64)})
+			return EncodeRESParray([]any{"REPLCONF", "ACK", fmt.Sprintf("%d", config.replica.offset)})
 		}
 
 		return ErrArgFormat
