@@ -43,11 +43,21 @@ func replconf(args []string) string {
 		return ErrNumArgs
 	}
 
-	if args[1] != "listening-port" && args[1] != "capa" {
+	switch args[1] {
+	case "listening-port":
+		return EncodeSimpleString("OK")
+	case "capa":
+		return EncodeSimpleString("OK")
+	case "GETACK":
+		if args[2] == "*" {
+			return EncodeRESParray([]any{"REPLCONF", "ACK", "0"})
+		}
+
+		break
+
+	default:
 		return ErrArgFormat
 	}
-
-	return EncodeSimpleString("OK")
 }
 
 const EmptyRDB string = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
