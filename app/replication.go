@@ -39,6 +39,7 @@ func info(args []string) string {
 }
 
 func replconf(args []string) string {
+	fmt.Println("replconf")
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
@@ -52,6 +53,8 @@ func replconf(args []string) string {
 		if args[2] == "*" {
 			return EncodeRESParray([]any{"REPLCONF", "ACK", "0"})
 		}
+
+		return ErrArgFormat
 
 		break
 
