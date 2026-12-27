@@ -29,13 +29,14 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 		}
 
 		isGetAck := len(args) == 3 && args[1] == "GETACK"
-		if config.replica != nil {
-			config.replica.offset += bytes
-		}
 
 		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
 
 		if !fromMaster || isGetAck {
+			if config.replica != nil {
+				config.replica.offset += bytes
+			}
+
 			_, err = conn.Write([]byte(output))
 			if err != nil {
 				fmt.Println("Error Writing to client: ", err.Error())
