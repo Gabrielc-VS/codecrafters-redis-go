@@ -25,7 +25,7 @@ func configGet(args []string) string {
 	case "dir":
 		return EncodeRESParray([]any{"dir", config.dir})
 	case "dbfilename":
-		return EncodeRESParray([]any{"dir", config.dbfilename})
+		return EncodeRESParray([]any{"dbfilename", config.dbfilename})
 	}
 
 	return ErrArgFormat
