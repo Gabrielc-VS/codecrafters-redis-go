@@ -70,7 +70,6 @@ func replconf(conn net.Conn, args []string) string {
 }
 
 func updateReplicaOffsets(conn net.Conn, offset uint64) {
-	fmt.Println("UPDATE")
 	if config.master == nil {
 		return
 	}
@@ -78,7 +77,6 @@ func updateReplicaOffsets(conn net.Conn, offset uint64) {
 	for _, replica := range config.master.replicas {
 		if replica.conn == conn {
 			replica.offset = offset
-			fmt.Printf("Update replica: %d\n", offset)
 		}
 	}
 }

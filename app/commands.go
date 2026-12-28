@@ -32,7 +32,9 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 	}
 
 	propagateCommand := func() {
-
+		if config.master == nil {
+			return
+		}
 		config.master.replicaMutex.Lock()
 		defer config.master.replicaMutex.Unlock()
 		propagateWrite([]byte(EncodeRESParray(stringToAnyArray(args))))
