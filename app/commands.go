@@ -5,30 +5,6 @@ import (
 	"net"
 )
 
-type Queue[T any] struct {
-	items []T
-}
-
-func (q *Queue[T]) Enqueue(item T) {
-	q.items = append(q.items, item)
-}
-
-func (q *Queue[T]) Dequeue() (T, bool) {
-	var zero T
-	if len(q.items) == 0 {
-		return zero, false
-	}
-
-	item := q.items[0]
-	q.items = q.items[1:]
-
-	return item, true
-}
-
-func (q *Queue[T]) isEmpty() bool {
-	return len(q.items) == 0
-}
-
 func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQueue *Queue[[]string]) string {
 	command := args[0]
 
@@ -55,34 +31,42 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 		return EncodeSimpleString("QUEUED")
 	}
 
+	propagateCommand := func() {
+
+		config.master.replicaMutex.Lock()
+		defer config.master.replicaMutex.Unlock()
+		propagateWrite([]byte(EncodeRESParray(stringToAnyArray(args))))
+
+	}
+
 	switch command {
 	//write commands
 	case "SET":
-		propagateCommand(args)
+		propagateCommand()
 		return set(args)
 
 	case "RPUSH":
-		propagateCommand(args)
+		propagateCommand()
 		return rpush(args)
 
 	case "LPUSH":
-		propagateCommand(args)
+		propagateCommand()
 		return lpush(args)
 
 	case "LPOP":
-		propagateCommand(args)
+		propagateCommand()
 		return lpop(args)
 
 	case "BLPOP":
-		propagateCommand(args)
+		propagateCommand()
 		return blpop(args)
 
 	case "XADD":
-		propagateCommand(args)
+		propagateCommand()
 		return xadd(args)
 
 	case "INCR":
-		propagateCommand(args)
+		propagateCommand()
 		return incr(args)
 
 	//read commands
@@ -114,7 +98,7 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 		return info(args)
 
 	case "REPLCONF":
-		return replconf(args)
+		return replconf(conn, args)
 
 	case "PSYNC":
 		return psync(conn, args)
@@ -129,14 +113,6 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 
 }
 
-func propagateCommand(args []string) {
-	if config.master != nil {
-		for _, conn := range config.master.replicas {
-			conn.Write([]byte(EncodeRESParray(stringToAnyArray(args))))
-		}
-	}
-}
-
 func ping(args []string) string {
 	return EncodeSimpleString("PONG")
 }
@@ -147,4 +123,14 @@ func echo(args []string) string {
 	}
 
 	return EncodeBulkString(args[1])
+}
+
+func propagateWrite(command []byte) {
+	for _, replica := range config.master.replicas {
+		if _, err := replica.conn.Write(command); err != nil {
+		}
+	}
+
+	//update masters offset for write commands
+	config.offset += uint64(len(command))
 }

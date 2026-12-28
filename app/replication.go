@@ -1,14 +1,13 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"net"
 	"strconv"
-	"strings"
 	"time"
 )
 
+// return the config information of the server
 func info(args []string) string {
 	if len(args) != 2 {
 		return ErrNumArgs
@@ -19,7 +18,7 @@ func info(args []string) string {
 		if config.master != nil {
 			masterInformation := "role:master\n" +
 				fmt.Sprintf("master_replid:%s\n", config.master.MasterReplID) +
-				fmt.Sprintf("master_repl_offset:%d\n", config.master.MasterReplOffset)
+				fmt.Sprintf("master_repl_offset:%d\n", config.offset)
 
 			return EncodeBulkString(masterInformation)
 		} else if config.replica != nil {
@@ -35,30 +34,54 @@ func info(args []string) string {
 
 }
 
-func replconf(args []string) string {
+// configure replicas
+func replconf(conn net.Conn, args []string) string {
 	if len(args) != 3 {
 		return ErrNumArgs
 	}
 
 	switch args[1] {
-	case "listening-port":
-		return EncodeSimpleString("OK")
-	case "capa":
+	case "listening-port", "capa":
 		return EncodeSimpleString("OK")
 	case "GETACK":
 		if args[2] == "*" {
 			return EncodeRESParray([]any{"REPLCONF", "ACK", fmt.Sprintf("%d", config.offset)})
 		}
 
-		return ErrArgFormat
+	case "ACK": // if we receive ack we update that replicas offset with the value we receive
+		offset, err := strconv.ParseUint(args[2], 10, 64)
+		if err != nil {
+			return ""
+		}
+
+		if config.master != nil {
+			config.master.replicaMutex.Lock()
+			updateReplicaOffsets(conn, offset)
+			config.master.replicaMutex.Unlock()
+		}
+
+		return ""
 
 	default:
 		return ErrArgFormat
 	}
 
+	return ErrArgFormat
 }
 
-const EmptyRDB string = "UkVESVMwMDEx+glyZWRpcy12ZXIFNy4yLjD6CnJlZGlzLWJpdHPAQPoFY3RpbWXCbQi8ZfoIdXNlZC1tZW3CsMQQAPoIYW9mLWJhc2XAAP/wbjv+wP9aog=="
+func updateReplicaOffsets(conn net.Conn, offset uint64) {
+	fmt.Println("UPDATE")
+	if config.master == nil {
+		return
+	}
+
+	for _, replica := range config.master.replicas {
+		if replica.conn == conn {
+			replica.offset = offset
+			fmt.Printf("Update replica: %d\n", offset)
+		}
+	}
+}
 
 func psync(conn net.Conn, args []string) string { //command response, file response
 	if len(args) != 3 {
@@ -66,20 +89,20 @@ func psync(conn net.Conn, args []string) string { //command response, file respo
 	}
 
 	if args[1] == "?" && args[2] == "-1" {
-
 		if config.master == nil {
 			return EncodeSimpleError("Err asking for master information from replica")
 		}
 
 		binary, err := readRDB()
 		if err != nil {
-			return EncodeSimpleError("Error Reading RBB file")
+			return EncodeSimpleError("Error Reading RDB file")
 		}
 
+		//this adds to the masters list of connections
 		addReplica(conn)
 
 		return fmt.Sprintf("+FULLRESYNC %s %d\r\n$%d\r\n%s",
-			config.master.MasterReplID, config.master.MasterReplOffset,
+			config.master.MasterReplID, 0, //0 is temp, will later be config.offset
 			len(binary), string(binary)) //file
 	}
 
@@ -96,8 +119,6 @@ func wait(args []string) string {
 		return EncodeSimpleError("Invalid server type, must be master")
 	}
 
-	start := time.Now()
-
 	numReplicas, err := strconv.Atoi(args[1])
 	if err != nil {
 		return ErrArgType
@@ -108,63 +129,37 @@ func wait(args []string) string {
 		return ErrArgType
 	}
 
-	timeout := start.Add(time.Duration(ms) * time.Millisecond)
+	offset := config.offset
 
-	for timeout.After(time.Now()) {
-
-		validReplicas := 0
-		for _, conn := range config.master.replicas {
-			offset, err := getReplicaOffset(conn)
-			if err != nil {
-				return EncodeSimpleString(err.Error())
+	countValid := func() (n int) {
+		for _, replica := range config.master.replicas {
+			if replica.offset >= offset {
+				n++
 			}
-
-			if offset == config.offset {
-				validReplicas += 1
-			}
-
 		}
+		return n
+	}
 
-		if validReplicas == numReplicas {
-			return EncodeRESPint(int64(len(config.master.replicas)))
+	config.master.replicaMutex.Lock()
+	if countValid() < numReplicas { //ask replicas for update
+		for _, replica := range config.master.replicas {
+			if _, err := replica.conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "GETACK", "*"}))); err != nil {
+				return ""
+			}
 		}
 	}
+	config.master.replicaMutex.Unlock()
 
-	return EncodeRESPint(int64(len(config.master.replicas)))
-}
+	timeout := time.Now().Add(time.Duration(ms) * time.Millisecond)
 
-func getReplicaOffset(conn net.Conn) (uint64, error) {
-	if _, err := conn.Write([]byte(EncodeRESParray([]any{"REPLCONF", "GETACK", "*"}))); err != nil {
-		return 0, err
+	for {
+		config.master.replicaMutex.Lock()
+		n := countValid()
+		config.master.replicaMutex.Unlock()
+
+		if n >= numReplicas || (ms > 0 && !timeout.After(time.Now())) {
+			return EncodeRESPint(int64(n))
+		}
+
 	}
-
-	reader := bufio.NewReader(conn)
-
-	line, err := reader.ReadString('\n')
-	if err != nil {
-		return 0, err
-	}
-	if !strings.HasPrefix(line, "REPLCONF") {
-		return 0, fmt.Errorf("Unexpected response")
-	}
-
-	line, err = reader.ReadString('\n')
-	if err != nil {
-		return 0, err
-	}
-	if !strings.HasPrefix(line, "ACK") {
-		return 0, fmt.Errorf("Unexpected response")
-	}
-
-	line, err = reader.ReadString('\n')
-	if err != nil {
-		return 0, err
-	}
-
-	offset, err := strconv.Atoi(line)
-	if err != nil {
-		return 0, err
-	}
-
-	return uint64(offset), nil
 }

@@ -2,9 +2,12 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
+	"syscall"
 )
 
 func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
@@ -18,9 +21,11 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 	for { //constantly read any info from the user
 
 		//parse the input into RESP array values and get the no. bytes of input
-		args, bytes, err := Parser(reader)
+		args, err := Parser(reader)
 		if err != nil {
-			fmt.Println("Parser error: ", err.Error())
+			if !errors.Is(err, io.EOF) && !errors.Is(err, syscall.ECONNRESET) {
+				fmt.Println("Parser error: ", err.Error())
+			}
 			return
 		}
 
@@ -35,7 +40,7 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
 
 		//only output if not a propagation, unless getAck command
-		if !fromMaster || isGetAck {
+		if !fromMaster || isGetAck { //this writes the replconf ack response
 			_, err = conn.Write([]byte(output))
 			if err != nil {
 				fmt.Println("Error Writing to client: ", err.Error())
@@ -43,7 +48,9 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 		}
 
 		//calculate offset, must be done at the end to ensure only handled commands are counted
-		config.offset += bytes
+		if fromMaster {
+			config.offset += uint64(len([]byte(EncodeRESParray(stringToAnyArray(args)))))
+		}
 	}
 }
 
