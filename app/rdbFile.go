@@ -12,3 +12,21 @@ func readRDB() ([]byte, error) {
 
 	return binary, nil
 }
+
+func configGet(args []string) string {
+	if len(args) != 3 {
+		return ErrNumArgs
+	}
+	if args[1] != "GET" {
+		return ErrArgFormat
+	}
+
+	switch args[2] {
+	case "dir":
+		return EncodeRESParray([]any{"dir", config.dir})
+	case "dbfilename":
+		return EncodeRESParray([]any{"dir", config.dbfilename})
+	}
+
+	return ErrArgFormat
+}

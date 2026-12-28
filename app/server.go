@@ -13,8 +13,10 @@ import (
 )
 
 type ServerConfig struct {
-	port   string
-	offset uint64
+	port       string
+	offset     uint64
+	dir        string
+	dbfilename string
 
 	master  *MasterConfig
 	replica *ReplicaConfig
@@ -43,18 +45,22 @@ func createConfig() error {
 	//read flags
 	port := flag.String("port", "6379", "Port to listen on")
 	master := flag.String("replicaof", "", "Master port to listen to")
+	dir := flag.String("dir", "", "directory where RDB file stored")
+	dbfilename := flag.String("dbfilename", "", "Name of RDB file")
 	flag.Parse()
 
 	//every server has a port and offset
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
 	config = ServerConfig{
-		port:   *port,
-		offset: 0,
+		port:       *port,
+		dir:        *dir,
+		dbfilename: *dbfilename,
+		offset:     0,
 	}
 
 	//if we were send the replicaof flag
-	if master != nil && *master != "" {
+	if *master != "" {
 		//get the master host and port from the flag
 		masterHost, masterPort, ok := strings.Cut(*master, " ")
 		if !ok {

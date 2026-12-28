@@ -108,6 +108,9 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 	case "WAIT":
 		return wait(args)
 
+	case "CONFIG":
+		return configGet(args)
+
 	default:
 		fmt.Println("Unknown command:", command)
 		return EncodeSimpleError("ERR unknown Command")
