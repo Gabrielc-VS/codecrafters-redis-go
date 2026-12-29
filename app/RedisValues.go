@@ -80,22 +80,22 @@ func (Hash) Type() RESPtype      { return RESPhash }
 func (Stream) Type() RESPtype    { return RESPstream }
 func (VectorSet) Type() RESPtype { return RESPvectorset }
 
-var Map = make(map[string]RedisValue)
+// var Map = make(map[string]RedisValue)
 var mapMutex sync.Mutex //don't do RWLock for BLPOP
 
 func WriteToMap(key string, value RedisValue) {
-	mapMutex.Lock()
-	defer mapMutex.Unlock()
+	serverRDBFile.databaseMutex.Lock()
+	defer serverRDBFile.databaseMutex.Unlock()
 	if _, exists := Watched[key]; exists {
 		Watched[key] = true
 	}
-	Map[key] = value
+	serverRDBFile.database[key] = value
 }
 
 func ReadFromMap(key string) (RedisValue, bool) {
-	mapMutex.Lock()
-	defer mapMutex.Unlock()
-	val, ok := Map[key]
+	serverRDBFile.databaseMutex.Lock()
+	defer serverRDBFile.databaseMutex.Unlock()
+	val, ok := serverRDBFile.database[key]
 	return val, ok
 }
 

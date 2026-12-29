@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,6 +41,7 @@ type Replica struct { //Used to keep track of replica offsets, updated in replco
 }
 
 var config ServerConfig
+var serverRDBFile *RDBFile
 
 func createConfig() error {
 	//read flags
@@ -59,6 +61,11 @@ func createConfig() error {
 		offset:     0,
 	}
 
+	var err error
+	serverRDBFile, err = parseRDB(filepath.Join(config.dir, config.dbfilename))
+	if err != nil {
+		return err
+	}
 	//if we were send the replicaof flag
 	if *master != "" {
 		//get the master host and port from the flag

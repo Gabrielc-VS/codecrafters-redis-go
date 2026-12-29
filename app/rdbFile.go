@@ -7,14 +7,17 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
+	"sync"
 	"time"
+
+	lzf "github.com/zhuyie/golzf"
 )
 
 type RDBFile struct {
-	header   string
-	metadata map[string]string
-	database map[string]RedisValue
+	header        string
+	metadata      map[string]string
+	databaseMutex sync.Mutex
+	database      map[string]RedisValue
 }
 
 type rdbParser struct {
@@ -159,6 +162,27 @@ func (p *rdbParser) readString() ([]byte, error) {
 			}
 
 			return buffer[:], nil
+		case 3:
+			clen, err := p.readLength()
+			if err != nil {
+				return nil, err
+			}
+
+			ulen, err := p.readLength()
+			if err != nil {
+				return nil, err
+			}
+
+			cbytes := make([]byte, clen)
+			decompress := make([]byte, ulen)
+			if _, err := io.ReadFull(p.reader, cbytes); err != nil {
+				return nil, err
+			}
+			if _, err := lzf.Decompress(cbytes, decompress); err != nil {
+				return nil, err
+			}
+			return decompress, nil
+
 		}
 		return nil, fmt.Errorf("Unknown length encoding")
 	}
@@ -276,14 +300,9 @@ func keys(args []string) string {
 		return ErrNumArgs
 	}
 
-	file, err := parseRDB(filepath.Join(config.dir, config.dbfilename))
-	if err != nil {
-		return ""
-	}
-
 	if args[1] == "*" {
-		keys := make([]any, 0, len(file.database))
-		for key := range file.database {
+		keys := make([]any, 0, len(serverRDBFile.database))
+		for key := range serverRDBFile.database {
 			keys = append(keys, key)
 		}
 
