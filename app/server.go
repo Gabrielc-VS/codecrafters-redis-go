@@ -74,19 +74,17 @@ func createConfig() error {
 			return err
 		}
 
-		appendFileName := fmt.Sprintf("%s.1.incr.aof", *appendfilename)
-		_, err = os.Create(filepath.Join(appendDir, appendFileName))
+		_, err = os.Create(filepath.Join(appendDir, fmt.Sprintf("%s.1.incr.aof", *appendfilename)))
 		if err != nil {
 			return err
 		}
 
-		fmt.Println("Manifest file name: ", filepath.Join(appendDir, appendFileName+".manifest"))
-		manifestFile, err := os.Create(filepath.Join(appendDir, appendFileName+".manifest"))
+		manifestFile, err := os.Create(filepath.Join(appendDir, *appendfilename+".manifest"))
 		if err != nil {
 			return err
 		}
 
-		if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c", appendFileName, 1, 'i'))); err != nil {
+		if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c", *appendfilename, 1, 'i'))); err != nil {
 			return err
 		}
 
