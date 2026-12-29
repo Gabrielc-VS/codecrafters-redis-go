@@ -50,25 +50,25 @@ var serverRDBFile *RDBFile
 
 func createConfig() error {
 	//read flags
-	port := *flag.String("port", "6379", "Port to listen on")
-	master := *flag.String("replicaof", "", "Master port to listen to")
-	dir := *flag.String("dir", "", "directory where RDB file stored")
-	dbfilename := *flag.String("dbfilename", "", "Name of RDB file")
+	port := flag.String("port", "6379", "Port to listen on")
+	master := flag.String("replicaof", "", "Master port to listen to")
+	dir := flag.String("dir", "", "directory where RDB file stored")
+	dbfilename := flag.String("dbfilename", "", "Name of RDB file")
 	flag.Parse()
 
-	if dir == "" {
-		dir, _ = os.Getwd()
+	if *dir == "" {
+		*dir, _ = os.Getwd()
 	}
 
 	//every server has a port and offset
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
 	config = ServerConfig{
-		port:   port,
+		port:   *port,
 		offset: 0,
 
-		dir:            dir,
-		dbfilename:     dbfilename,
+		dir:            *dir,
+		dbfilename:     *dbfilename,
 		appendonly:     "no",
 		appenddirname:  "appendonlydir",
 		appendfilename: "appendonly.aof",
@@ -81,9 +81,9 @@ func createConfig() error {
 		return err
 	}
 	//if we were send the replicaof flag
-	if master != "" {
+	if *master != "" {
 		//get the master host and port from the flag
-		masterHost, masterPort, ok := strings.Cut(master, " ")
+		masterHost, masterPort, ok := strings.Cut(*master, " ")
 		if !ok {
 			return fmt.Errorf("Invalid master server, must be masterHost masterPort")
 		}
