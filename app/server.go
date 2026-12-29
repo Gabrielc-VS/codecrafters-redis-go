@@ -53,18 +53,16 @@ func createConfig() error {
 	port := flag.String("port", "6379", "Port to listen on")
 	master := flag.String("replicaof", "", "Master port to listen to")
 
-	dir := flag.String("dir", "", "directory where RDB file stored")
+	wd, _ := os.Getwd()
+
+	dir := flag.String("dir", wd, "directory where RDB file stored")
 	dbfilename := flag.String("dbfilename", "", "Name of RDB file")
-	appendonly := flag.String("appendonly", "", "Controls whether AOF persistence is enabled or disabled")
-	appenddirname := flag.String("appenddirname", "", "The subdirectory under dir where AOF and manifest files are stored")
-	appendfilename := flag.String("appendfilename", "", "The name of the append-only file that records write operations")
-	appendfsync := flag.String("appendfsync", "", "How often buffered writes are flushed to the AOF file on disk")
+	appendonly := flag.String("appendonly", "no", "Controls whether AOF persistence is enabled or disabled")
+	appenddirname := flag.String("appenddirname", "appendonlydir", "The subdirectory under dir where AOF and manifest files are stored")
+	appendfilename := flag.String("appendfilename", "appendonly.aof", "The name of the append-only file that records write operations")
+	appendfsync := flag.String("appendfsync", "everysec", "How often buffered writes are flushed to the AOF file on disk")
 
 	flag.Parse()
-
-	if *dir == "" {
-		*dir, _ = os.Getwd()
-	}
 
 	//every server has a port and offset
 	// offset is no. bytes of commands the server has reader
