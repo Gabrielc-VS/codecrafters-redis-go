@@ -80,7 +80,7 @@ func createConfig() error {
 			return err
 		}
 
-		manifestFile, err := os.Create(filepath.Join(appendDir, appendFileName, ".manifest"))
+		manifestFile, err := os.Create(filepath.Join(appendDir, appendFileName+".manifest"))
 		if err != nil {
 			return err
 		}
