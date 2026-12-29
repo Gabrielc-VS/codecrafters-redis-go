@@ -13,30 +13,29 @@ func set(args []string) string {
 	key := args[1]
 
 	value := String{
-		value:     args[2],
-		startTime: nil,
-		expire:    nil,
+		value:  args[2],
+		expire: nil,
 	}
 
 	if len(args) == 5 {
 		now := time.Now()
-		value.startTime = &now
 		expireOption := args[3]
 
-		expire, err := strconv.ParseUint(args[4], 10, 64)
+		ms, err := strconv.ParseUint(args[4], 10, 64)
 		if err != nil {
 			return ErrArgType
 		}
 
 		if expireOption == "PX" || expireOption == "EX" {
 			if expireOption == "EX" {
-				expire *= 1000
+				ms *= 1000
 			}
 		} else {
 			return EncodeSimpleError("ERR expire option, must be 'PX' or 'EX'")
 		}
 
-		value.expire = &expire
+		value.expire = new(now.Add(time.Duration(ms) * time.Millisecond))
+
 	}
 
 	WriteToMap(key, value)
@@ -61,10 +60,8 @@ func get(args []string) string {
 		return ErrMapType
 	}
 
-	if value.startTime != nil && value.expire != nil {
-		expireTime := (*value.startTime).Add(time.Duration(*value.expire) * time.Millisecond)
-
-		if !now.Before(expireTime) {
+	if value.expire != nil {
+		if !now.Before(*value.expire) {
 			return NULLBULKSTRING
 		}
 	}

@@ -44,9 +44,8 @@ const ( //Errors
 
 // type definitions
 type String struct {
-	value     string
-	startTime *time.Time
-	expire    *uint64
+	value  string
+	expire *time.Time
 }
 
 type List []string

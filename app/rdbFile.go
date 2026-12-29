@@ -231,7 +231,7 @@ func parseEntry(rdb *RDBFile, parser *rdbParser) error {
 		return err
 	}
 
-	var expire *uint64 = nil
+	var expire *time.Time = nil
 	switch flag { //determine expiry
 	case 0xFC:
 		var buffer [8]byte
@@ -239,7 +239,9 @@ func parseEntry(rdb *RDBFile, parser *rdbParser) error {
 			return err
 		}
 
-		expire = new(binary.LittleEndian.Uint64(buffer[:]))
+		ms := binary.LittleEndian.Uint64(buffer[:])
+		expire = new(time.UnixMilli(int64(ms)))
+
 		flag, err = parser.reader.ReadByte()
 		if err != nil {
 			return nil
@@ -251,8 +253,9 @@ func parseEntry(rdb *RDBFile, parser *rdbParser) error {
 			return err
 		}
 
-		expire = new(binary.LittleEndian.Uint64(buffer[:]))
-		*expire *= 1000
+		sec := binary.LittleEndian.Uint64(buffer[:])
+		expire = new(time.Unix(int64(sec), 0))
+
 		flag, err = parser.reader.ReadByte()
 		if err != nil {
 			return nil
@@ -271,7 +274,7 @@ func parseEntry(rdb *RDBFile, parser *rdbParser) error {
 		}
 
 		fmt.Println("Database: ", string(key), string(value))
-		rdb.database[string(key)] = String{string(value), new(time.Now()), expire}
+		rdb.database[string(key)] = String{string(value), expire}
 		return nil
 	}
 
