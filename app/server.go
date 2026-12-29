@@ -74,11 +74,7 @@ func createConfig() error {
 			return err
 		}
 
-		fileName, extension, ok := strings.Cut(*appendfilename, ".")
-		if !ok || extension != "aof" {
-			return fmt.Errorf("Invalid format of appendFileName")
-		}
-		appendFile := fmt.Sprintf("%s.1.incr.aof", fileName)
+		appendFile := fmt.Sprintf("%s.1.incr.aof", *appendfilename)
 		os.Create(filepath.Join(appendDir, appendFile))
 	}
 
