@@ -67,6 +67,13 @@ func createConfig() error {
 
 	flag.Parse()
 
+	if *appendonly == "yes" {
+		err := os.MkdirAll(filepath.Join(*dir, *appenddirname), 0755) //if already exists returns nil
+		if err != nil {
+			return err
+		}
+	}
+
 	//every server has a port and offset
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
