@@ -282,24 +282,6 @@ func parseEntry(rdb *RDBFile, parser *rdbParser) error {
 
 }
 
-func configGet(args []string) string {
-	if len(args) != 3 {
-		return ErrNumArgs
-	}
-	if args[1] != "GET" {
-		return ErrArgFormat
-	}
-
-	switch args[2] {
-	case "dir":
-		return EncodeRESParray([]any{"dir", config.dir})
-	case "dbfilename":
-		return EncodeRESParray([]any{"dbfilename", config.dbfilename})
-	}
-
-	return ErrArgFormat
-}
-
 func keys(args []string) string {
 	if len(args) != 2 {
 		return ErrNumArgs

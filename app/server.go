@@ -14,10 +14,15 @@ import (
 )
 
 type ServerConfig struct {
-	port       string
-	offset     uint64
-	dir        string
-	dbfilename string
+	port   string
+	offset uint64
+
+	dir            string
+	dbfilename     string
+	appendonly     string
+	appenddirname  string
+	appendfilename string
+	appendfsync    string
 
 	master  *MasterConfig
 	replica *ReplicaConfig
@@ -55,10 +60,15 @@ func createConfig() error {
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
 	config = ServerConfig{
-		port:       *port,
-		dir:        *dir,
-		dbfilename: *dbfilename,
-		offset:     0,
+		port:   *port,
+		offset: 0,
+
+		dir:            *dir,
+		dbfilename:     *dbfilename,
+		appendonly:     "no",
+		appenddirname:  "appendonlydir",
+		appendfilename: "appendonly.aof",
+		appendfsync:    "everysec",
 	}
 
 	var err error
@@ -180,4 +190,30 @@ func addReplica(conn net.Conn) {
 	config.master.replicaMutex.Lock()
 	config.master.replicas = append(config.master.replicas, &Replica{conn, config.offset})
 	config.master.replicaMutex.Unlock()
+}
+
+func configGet(args []string) string {
+	if len(args) != 3 {
+		return ErrNumArgs
+	}
+	if args[1] != "GET" {
+		return ErrArgFormat
+	}
+
+	switch args[2] {
+	case "dir":
+		return EncodeRESParray([]any{"dir", config.dir})
+	case "dbfilename":
+		return EncodeRESParray([]any{"dbfilename", config.dbfilename})
+	case "appendonly":
+		return EncodeRESParray([]any{"appendonly", config.appendonly})
+	case "appenddirname":
+		return EncodeRESParray([]any{"appenddirname", config.appenddirname})
+	case "appendfilename":
+		return EncodeRESParray([]any{"appendfilename", config.appendfilename})
+	case "appendfsync":
+		return EncodeRESParray([]any{"appendfsync", config.appendfsync})
+	}
+
+	return ErrArgFormat
 }
