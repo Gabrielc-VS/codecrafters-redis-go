@@ -15,7 +15,7 @@ func incr(args []string) string {
 
 	mapValue, ok := ReadFromMap(key)
 	if !ok {
-		WriteToMap(key, String{"1", nil})
+		WriteToMap(key, String{"1", nil}, args[0])
 		return EncodeRESPint(1)
 	}
 
@@ -29,7 +29,7 @@ func incr(args []string) string {
 		return EncodeSimpleError("ERR value is not an integer or out of range")
 	}
 
-	WriteToMap(key, String{fmt.Sprintf("%d", intValue+1), nil})
+	WriteToMap(key, String{fmt.Sprintf("%d", intValue+1), nil}, args[0])
 	return EncodeRESPint(int64(intValue + 1))
 }
 

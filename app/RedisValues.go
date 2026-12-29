@@ -82,13 +82,18 @@ func (VectorSet) Type() RESPtype { return RESPvectorset }
 // var Map = make(map[string]RedisValue)
 var mapMutex sync.Mutex //don't do RWLock for BLPOP
 
-func WriteToMap(key string, value RedisValue) {
+func WriteToMap(key string, value RedisValue, command string) {
 	serverRDBFile.databaseMutex.Lock()
 	defer serverRDBFile.databaseMutex.Unlock()
+
 	if _, exists := Watched[key]; exists {
 		Watched[key] = true
 	}
+
 	serverRDBFile.database[key] = value
+	if config.appendonly == "yes" {
+		appendFile.Write([]byte(EncodeRESParray([]any{command, key, value})))
+	}
 }
 
 func ReadFromMap(key string) (RedisValue, bool) {

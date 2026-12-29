@@ -73,7 +73,7 @@ func xadd(args []string) string {
 		entry.fields[entryKey] = entryValue
 	}
 
-	WriteToMap(key, stream)
+	WriteToMap(key, stream, args[0])
 	return EncodeBulkString(entry.id.String())
 }
 

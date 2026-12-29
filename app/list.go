@@ -38,7 +38,7 @@ func set(args []string) string {
 
 	}
 
-	WriteToMap(key, value)
+	WriteToMap(key, value, args[0])
 	return EncodeSimpleString("OK")
 }
 
@@ -81,7 +81,7 @@ func rpush(args []string) string {
 	length := 0
 	if !ok { //key doesn't exist, create new list
 		length = len(values)
-		WriteToMap(key, List(values))
+		WriteToMap(key, List(values), args[0])
 	} else {
 		value, ok := mapValue.(List)
 		if !ok { //key is not of correct type
@@ -89,7 +89,7 @@ func rpush(args []string) string {
 		}
 		value = append(value, values...)
 		length = len(value)
-		WriteToMap(key, value)
+		WriteToMap(key, value, args[0])
 	}
 
 	return EncodeRESPint(int64(length))
@@ -109,7 +109,7 @@ func lpush(args []string) string {
 	length := 0
 	if !ok {
 		length = len(values)
-		WriteToMap(key, List(values))
+		WriteToMap(key, List(values), args[0])
 	} else {
 		value, ok := mapValue.(List)
 		if !ok {
@@ -117,7 +117,7 @@ func lpush(args []string) string {
 		}
 		value = append(values, value...)
 		length = len(value)
-		WriteToMap(key, value)
+		WriteToMap(key, value, args[0])
 	}
 
 	return EncodeRESPint(int64(length))
@@ -207,7 +207,7 @@ func lpop(args []string) string {
 		numPops = min(numPops, len(list))
 		valueArray := stringToAnyArray(list[:numPops])
 
-		WriteToMap(key, slices.Delete(list, 0, numPops))
+		WriteToMap(key, slices.Delete(list, 0, numPops), args[0])
 		return EncodeRESParray(valueArray)
 	}
 
@@ -216,7 +216,7 @@ func lpop(args []string) string {
 	}
 
 	value := list[0]
-	WriteToMap(key, slices.Delete(list, 0, 1))
+	WriteToMap(key, slices.Delete(list, 0, 1), args[0])
 	return EncodeBulkString(value)
 }
 
@@ -242,7 +242,7 @@ func blpop(args []string) string {
 		if ok && len(list) != 0 {
 			value := list[0]
 
-			WriteToMap(key, slices.Delete(list, 0, 1))
+			WriteToMap(key, slices.Delete(list, 0, 1), args[0])
 			return EncodeRESParray([]any{key, value})
 		}
 	}

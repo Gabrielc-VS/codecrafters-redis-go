@@ -48,6 +48,9 @@ func EncodeRESParray(input []any) string {
 		case []any:
 			output += EncodeRESParray(value)
 
+		case String:
+			output += EncodeBulkString(value.value)
+
 		default:
 			output += NULLBULKSTRING
 		}

@@ -47,6 +47,8 @@ type Replica struct { //Used to keep track of replica offsets, updated in replco
 
 var config ServerConfig
 var serverRDBFile *RDBFile
+var appendFile *os.File
+var manifestFile *os.File
 
 func createConfig() error {
 	//read flags
@@ -67,6 +69,22 @@ func createConfig() error {
 
 	flag.Parse()
 
+	if *appendonly != "no" && *appendonly != "yes" {
+		return fmt.Errorf("Invalid value for appendonly flag, must be yes or no")
+	}
+
+	config = ServerConfig{
+		port:   *port,
+		offset: 0,
+
+		dir:            *dir,
+		dbfilename:     *dbfilename,
+		appendonly:     *appendonly,
+		appenddirname:  *appenddirname,
+		appendfilename: *appendfilename,
+		appendfsync:    *appendfsync,
+	}
+
 	if *appendonly == "yes" {
 		appendDir := filepath.Join(*dir, *appenddirname)
 		err := os.MkdirAll(appendDir, 0755) //if already exists returns nil
@@ -75,12 +93,12 @@ func createConfig() error {
 		}
 
 		appendFileName := fmt.Sprintf("%s.1.incr.aof", *appendfilename)
-		_, err = os.Create(filepath.Join(appendDir, appendFileName))
+		appendFile, err = os.Create(filepath.Join(appendDir, appendFileName))
 		if err != nil {
 			return err
 		}
 
-		manifestFile, err := os.Create(filepath.Join(appendDir, *appendfilename+".manifest"))
+		manifestFile, err = os.Create(filepath.Join(appendDir, *appendfilename+".manifest"))
 		if err != nil {
 			return err
 		}
@@ -94,17 +112,6 @@ func createConfig() error {
 	//every server has a port and offset
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
-	config = ServerConfig{
-		port:   *port,
-		offset: 0,
-
-		dir:            *dir,
-		dbfilename:     *dbfilename,
-		appendonly:     *appendonly,
-		appenddirname:  *appenddirname,
-		appendfilename: *appendfilename,
-		appendfsync:    *appendfsync,
-	}
 
 	serverRDBFile, err = parseRDB(filepath.Join(config.dir, config.dbfilename))
 	if err != nil {
