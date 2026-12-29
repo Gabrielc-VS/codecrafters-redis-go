@@ -75,10 +75,20 @@ func createConfig() error {
 		}
 
 		appendFileName := fmt.Sprintf("%s.1.incr.aof", *appendfilename)
-		os.Create(filepath.Join(appendDir, appendFileName))
+		_, err = os.Create(filepath.Join(appendDir, appendFileName))
+		if err != nil {
+			return err
+		}
 
-		manifestFileName := fmt.Sprintf("file %s seq %d type %c", appendFileName, 1, 'i')
-		os.Create(filepath.Join(appendDir, manifestFileName))
+		manifestFile, err := os.Create(filepath.Join(appendDir, appendFileName, ".manifest"))
+		if err != nil {
+			return err
+		}
+
+		if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c", appendFileName, 1, 'i'))); err != nil {
+			return err
+		}
+
 	}
 
 	//every server has a port and offset
