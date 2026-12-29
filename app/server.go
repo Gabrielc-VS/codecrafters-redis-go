@@ -52,8 +52,14 @@ func createConfig() error {
 	//read flags
 	port := flag.String("port", "6379", "Port to listen on")
 	master := flag.String("replicaof", "", "Master port to listen to")
+
 	dir := flag.String("dir", "", "directory where RDB file stored")
 	dbfilename := flag.String("dbfilename", "", "Name of RDB file")
+	appendonly := flag.String("appendonly", "", "Controls whether AOF persistence is enabled or disabled")
+	appenddirname := flag.String("appenddirname", "", "The subdirectory under dir where AOF and manifest files are stored")
+	appendfilename := flag.String("appendfilename", "", "The name of the append-only file that records write operations")
+	appendfsync := flag.String("appendfsync", "", "How often buffered writes are flushed to the AOF file on disk")
+
 	flag.Parse()
 
 	if *dir == "" {
@@ -69,10 +75,10 @@ func createConfig() error {
 
 		dir:            *dir,
 		dbfilename:     *dbfilename,
-		appendonly:     "no",
-		appenddirname:  "appendonlydir",
-		appendfilename: "appendonly.aof",
-		appendfsync:    "everysec",
+		appendonly:     *appendonly,
+		appenddirname:  *appenddirname,
+		appendfilename: *appendfilename,
+		appendfsync:    *appendfsync,
 	}
 
 	var err error
