@@ -53,7 +53,10 @@ func createConfig() error {
 	port := flag.String("port", "6379", "Port to listen on")
 	master := flag.String("replicaof", "", "Master port to listen to")
 
-	wd, _ := os.Getwd()
+	wd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
 
 	dir := flag.String("dir", wd, "directory where RDB file stored")
 	dbfilename := flag.String("dbfilename", "", "Name of RDB file")
@@ -79,7 +82,6 @@ func createConfig() error {
 		appendfsync:    *appendfsync,
 	}
 
-	var err error
 	serverRDBFile, err = parseRDB(filepath.Join(config.dir, config.dbfilename))
 	if err != nil {
 		return err
