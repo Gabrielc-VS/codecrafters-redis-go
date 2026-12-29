@@ -43,7 +43,7 @@ func parseRDB(path string) (*RDBFile, error) {
 	}
 
 	if err != nil {
-		return rdb, err
+		return rdb, nil
 	}
 
 	parser := &rdbParser{reader: bufio.NewReader(file)}
