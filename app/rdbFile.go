@@ -252,6 +252,7 @@ func parseEntry(rdb *RDBFile, parser *rdbParser) error {
 		}
 
 		expire = new(binary.LittleEndian.Uint64(buffer[:]))
+		*expire *= 1000
 		flag, err = parser.reader.ReadByte()
 		if err != nil {
 			return nil
