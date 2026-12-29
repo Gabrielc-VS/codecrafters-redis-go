@@ -68,10 +68,18 @@ func createConfig() error {
 	flag.Parse()
 
 	if *appendonly == "yes" {
-		err := os.MkdirAll(filepath.Join(*dir, *appenddirname), 0755) //if already exists returns nil
+		appendDir := filepath.Join(*dir, *appenddirname)
+		err := os.MkdirAll(appendDir, 0755) //if already exists returns nil
 		if err != nil {
 			return err
 		}
+
+		fileName, extension, ok := strings.Cut(*appendfilename, ".")
+		if !ok || extension != "aof" {
+			return fmt.Errorf("Invalid format of appendFileName")
+		}
+		appendFile := fmt.Sprintf("%s.1.incr.aof", fileName)
+		os.Create(filepath.Join(appendDir, appendFile))
 	}
 
 	//every server has a port and offset
