@@ -40,6 +40,7 @@ func parseRDB(path string) (*RDBFile, error) {
 	file, err := os.Open(path)
 	rdb := &RDBFile{
 		metadata: make(map[string]string),
+		database: make(map[string]RedisValue),
 	}
 
 	if err != nil {
