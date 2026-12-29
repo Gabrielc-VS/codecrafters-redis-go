@@ -46,7 +46,7 @@ const ( //Errors
 type String struct {
 	value     string
 	startTime *time.Time
-	expire    *int64
+	expire    *uint64
 }
 
 type List []string

@@ -23,7 +23,7 @@ func set(args []string) string {
 		value.startTime = &now
 		expireOption := args[3]
 
-		expire, err := strconv.ParseInt(args[4], 10, 64)
+		expire, err := strconv.ParseUint(args[4], 10, 64)
 		if err != nil {
 			return ErrArgType
 		}
