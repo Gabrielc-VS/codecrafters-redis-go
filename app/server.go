@@ -213,16 +213,19 @@ func createAppendManifest(appendDir string) error {
 	appendFileName := fmt.Sprintf("%s.1.incr.aof", config.appendfilename)
 
 	var err error
+	fmt.Println("Append file ")
 	appendFile, err = os.Create(filepath.Join(appendDir, appendFileName))
 	if err != nil {
 		return err
 	}
 
+	fmt.Println("Manifest file ")
 	manifestFile, err = os.Create(filepath.Join(appendDir, config.appendfilename+".manifest"))
 	if err != nil {
 		return err
 	}
 
+	fmt.Println("write ")
 	if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c", appendFileName, 1, 'i'))); err != nil {
 		return err
 	}
