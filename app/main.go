@@ -19,7 +19,7 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 	queueCommands := false
 
 	//client channels
-	subscribed := new(map[string]struct{})
+	subscribed := new(make(map[string]struct{}))
 
 	for { //constantly read any info from the user
 
