@@ -5,7 +5,7 @@ import (
 	"net"
 )
 
-func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQueue *Queue[[]string]) string {
+func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQueue *Queue[[]string], subscribed *map[string]struct{}) string {
 	command := args[0]
 
 	switch command {
@@ -14,7 +14,7 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 		return multi(args, queueCommands)
 
 	case "EXEC":
-		return exec(conn, args, queueCommands, commandQueue)
+		return exec(conn, args, queueCommands, commandQueue, subscribed)
 
 	case "DISCARD":
 		return discard(args, queueCommands, commandQueue)
@@ -115,7 +115,7 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 		return keys(args)
 
 	case "SUBSCRIBE":
-		return subscribe(args)
+		return subscribe(args, subscribed)
 
 	default:
 		fmt.Println("Unknown command:", command)

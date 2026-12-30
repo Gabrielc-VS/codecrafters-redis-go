@@ -18,6 +18,9 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 	//queue Command flag
 	queueCommands := false
 
+	//client channels
+	subscribed := new(map[string]struct{})
+
 	for { //constantly read any info from the user
 
 		//parse the input into RESP array values and get the no. bytes of input
@@ -41,7 +44,7 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 		isGetAck := len(args) == 3 && args[1] == "GETACK"
 
 		//get the commandOutput
-		output := HandleCommand(conn, args, &queueCommands, &commandQueue)
+		output := HandleCommand(conn, args, &queueCommands, &commandQueue, subscribed)
 
 		//only output if not a propagation, unless getAck command
 		if !fromMaster || isGetAck { //this writes the replconf ack response

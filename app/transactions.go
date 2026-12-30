@@ -42,7 +42,7 @@ func multi(args []string, queueCommands *bool) string {
 	return EncodeSimpleString("OK")
 }
 
-func exec(conn net.Conn, args []string, queueCommands *bool, commandQueue *Queue[[]string]) string {
+func exec(conn net.Conn, args []string, queueCommands *bool, commandQueue *Queue[[]string], subscribed *map[string]struct{}) string {
 	if len(args) != 1 {
 		return ErrNumArgs
 	}
@@ -72,7 +72,7 @@ func exec(conn net.Conn, args []string, queueCommands *bool, commandQueue *Queue
 		}
 		// fmt.Printf("EXEC Command: %s", commandArgs[0])
 
-		output += HandleCommand(conn, commandArgs, queueCommands, commandQueue)
+		output += HandleCommand(conn, commandArgs, queueCommands, commandQueue, subscribed)
 	}
 
 	return output
