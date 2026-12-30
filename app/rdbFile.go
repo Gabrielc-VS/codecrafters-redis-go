@@ -273,7 +273,6 @@ func parseEntry(rdb *RDBFile, parser *rdbParser) error {
 			return err
 		}
 
-		fmt.Println("Database: ", string(key), string(value))
 		rdb.database[string(key)] = String{string(value), expire}
 		return nil
 	}

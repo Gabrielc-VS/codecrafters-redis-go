@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,6 +59,8 @@ type DiscardConn struct{ net.Conn }
 func (DiscardConn) Write(b []byte) (int, error) { return len(b), nil }
 func (DiscardConn) Close() error                { return nil }
 
+var fileNameRegex = regexp.MustCompile(`^(.*)\.\d+\.[A-Za-z]+\.aof$`)
+
 func createConfig() error {
 	//read flags
 	port := flag.String("port", "6379", "Port to listen on")
@@ -97,14 +100,12 @@ func createConfig() error {
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
 
-	fmt.Println("Parse RDB")
 	serverRDBFile, err = parseRDB(filepath.Join(config.dir, config.dbfilename))
 	if err != nil {
 		return err
 	}
 
 	if *appendonly == "yes" {
-		fmt.Println("Append file")
 		err := GetAppendFile(appenddirname, appendfilename, appendfsync)
 		if err != nil {
 			return err
@@ -162,7 +163,7 @@ func replayAppendFile(appendDir string) error {
 		if len(files) != 1 {
 			return nil, fmt.Errorf("Invalid no. files")
 		}
-		file, err := os.Open(files[0])
+		file, err := os.OpenFile(files[0], os.O_RDWR|os.O_APPEND, 0o644)
 		if err != nil {
 			return nil, err
 		}
@@ -191,7 +192,12 @@ func replayAppendFile(appendDir string) error {
 
 		fmt.Sscanf(line, "file %s seq %d type %c", &fileName, &fileSeq, &fileType)
 		if fileType == 'i' {
-			config.appendfilename = fileName[:strings.Index(fileName, ".")]
+			matches := fileNameRegex.FindStringSubmatch(fileName)
+			if matches == nil {
+				return fmt.Errorf("Invalid append file format")
+			}
+
+			config.appendfilename = matches[1]
 
 			appendFile, err = getFile(appendDir + "/*" + fileName)
 			if err != nil {
@@ -213,20 +219,17 @@ func createAppendManifest(appendDir string) error {
 	appendFileName := fmt.Sprintf("%s.1.incr.aof", config.appendfilename)
 
 	var err error
-	fmt.Println("Append file ")
 	appendFile, err = os.Create(filepath.Join(appendDir, appendFileName))
 	if err != nil {
 		return err
 	}
 
-	fmt.Println("Manifest file ")
 	manifestFile, err = os.Create(filepath.Join(appendDir, config.appendfilename+".manifest"))
 	if err != nil {
 		return err
 	}
 
-	fmt.Println("write ")
-	if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c", appendFileName, 1, 'i'))); err != nil {
+	if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c\n", appendFileName, 1, 'i'))); err != nil {
 		return err
 	}
 
@@ -239,7 +242,6 @@ func GetAppendFile(appenddirname, appendfilename, appendfsync *string) error {
 	info, err := os.Stat(appendDir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		fmt.Println("Create manifest")
 		if err := createAppendManifest(appendDir); err != nil {
 			return err
 		}

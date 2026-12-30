@@ -92,7 +92,9 @@ func WriteToMap(key string, value RedisValue, command string) {
 
 	serverRDBFile.database[key] = value
 	if config.appendonly == "yes" {
-		appendFile.Write([]byte(EncodeRESParray([]any{command, key, value})))
+		if _, err := appendFile.Write([]byte(EncodeRESParray([]any{command, key, value}))); err != nil {
+			fmt.Println("Cannot append Write commands to Append file: ", err.Error())
+		}
 	}
 }
 

@@ -59,6 +59,8 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 }
 
 func main() {
+	defer manifestFile.Close()
+	defer appendFile.Close()
 	//create server specific config
 	//also establishes propagation connection with master if it is a replica
 	if err := createConfig(); err != nil {
