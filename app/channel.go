@@ -8,6 +8,10 @@ func subscribe(args []string) string {
 	}
 
 	Channels[args[1]] += 1
+	numChannels := 0
+	for _, value := range Channels {
+		numChannels += value
+	}
 
-	return EncodeRESParray([]any{"subscribe", args[1], Channels[args[1]]})
+	return EncodeRESParray([]any{"subscribe", args[1], numChannels})
 }
