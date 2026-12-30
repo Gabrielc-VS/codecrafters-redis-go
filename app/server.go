@@ -97,12 +97,14 @@ func createConfig() error {
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
 
+	fmt.Println("Parse RDB")
 	serverRDBFile, err = parseRDB(filepath.Join(config.dir, config.dbfilename))
 	if err != nil {
 		return err
 	}
 
 	if *appendonly == "yes" {
+		fmt.Println("Append file")
 		err := GetAppendFile(appenddirname, appendfilename, appendfsync)
 		if err != nil {
 			return err
@@ -234,6 +236,7 @@ func GetAppendFile(appenddirname, appendfilename, appendfsync *string) error {
 	info, err := os.Stat(appendDir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
+		fmt.Println("Create manifest")
 		if err := createAppendManifest(appendDir); err != nil {
 			return err
 		}
