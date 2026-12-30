@@ -33,6 +33,10 @@ func handleConnection(conn net.Conn, reader *bufio.Reader, fromMaster bool) {
 			continue
 		}
 
+		for i, arg := range args {
+			fmt.Printf("arg %d: %s", i, arg)
+		}
+
 		//flag for special replica output of GETACK command
 		isGetAck := len(args) == 3 && args[1] == "GETACK"
 

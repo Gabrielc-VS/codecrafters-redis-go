@@ -1,12 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
 )
 
 func set(args []string) string {
+	fmt.Println("ENTER SET")
 	if len(args) != 3 && len(args) != 5 {
 		return ErrNumArgs
 	}

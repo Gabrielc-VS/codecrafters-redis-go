@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -50,6 +52,12 @@ var serverRDBFile *RDBFile
 var appendFile *os.File
 var manifestFile *os.File
 
+// dummy connection for the appendFile
+type DiscardConn struct{ net.Conn }
+
+func (DiscardConn) Write(b []byte) (int, error) { return len(b), nil }
+func (DiscardConn) Close() error                { return nil }
+
 func createConfig() error {
 	//read flags
 	port := flag.String("port", "6379", "Port to listen on")
@@ -85,30 +93,6 @@ func createConfig() error {
 		appendfsync:    *appendfsync,
 	}
 
-	if *appendonly == "yes" {
-		appendDir := filepath.Join(*dir, *appenddirname)
-		err := os.MkdirAll(appendDir, 0755) //if already exists returns nil
-		if err != nil {
-			return err
-		}
-
-		appendFileName := fmt.Sprintf("%s.1.incr.aof", *appendfilename)
-		appendFile, err = os.Create(filepath.Join(appendDir, appendFileName))
-		if err != nil {
-			return err
-		}
-
-		manifestFile, err = os.Create(filepath.Join(appendDir, *appendfilename+".manifest"))
-		if err != nil {
-			return err
-		}
-
-		if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c", appendFileName, 1, 'i'))); err != nil {
-			return err
-		}
-
-	}
-
 	//every server has a port and offset
 	// offset is no. bytes of commands the server has reader
 	// 	this is updated in handle connection after a valid command is read
@@ -116,6 +100,13 @@ func createConfig() error {
 	serverRDBFile, err = parseRDB(filepath.Join(config.dir, config.dbfilename))
 	if err != nil {
 		return err
+	}
+
+	if *appendonly == "yes" {
+		err := GetAppendFile(appenddirname, appendfilename, appendfsync)
+		if err != nil {
+			return err
+		}
 	}
 	//if we were send the replicaof flag
 	if *master != "" {
@@ -155,6 +146,111 @@ func createConfig() error {
 			MasterReplID: generateRandomHex(40),
 		}
 		config.replica = nil
+	}
+
+	return nil
+}
+
+func replayAppendFile(appendDir string) error {
+	getFile := func(pattern string) (*os.File, error) {
+		files, err := filepath.Glob(pattern)
+		if err != nil {
+			return nil, err
+		}
+		if len(files) != 1 {
+			fmt.Println("no. files: ", len(files))
+			return nil, fmt.Errorf("Invalid no. files")
+		}
+		fmt.Println("Get file: ", files[0])
+		file, err := os.Open(files[0])
+		if err != nil {
+			return nil, err
+		}
+
+		return file, nil
+	}
+
+	var err error
+	manifestFile, err = getFile(appendDir + "/*.manifest")
+	if err != nil {
+		return err
+	}
+
+	//find the append file name with type i
+	manifestReader := bufio.NewReader(manifestFile)
+
+	for {
+		line, err := manifestReader.ReadString('\n')
+		if err != nil { //always return error, we reply on the type = i check to break out of loop
+			return err
+		}
+
+		var fileName string
+		var fileSeq int
+		var fileType rune
+
+		fmt.Sscanf(line, "file %s seq %d type %c", &fileName, &fileSeq, &fileType)
+		if fileType == 'i' {
+			config.appendfilename = fileName[:strings.Index(fileName, ".")]
+
+			appendFile, err = getFile(appendDir + "/*" + fileName)
+			if err != nil {
+				return err
+			}
+			break
+		}
+	}
+
+	//create connection to send the append file commands
+	handleConnection(DiscardConn{}, bufio.NewReader(appendFile), false)
+
+	return nil
+}
+func createAppendManifest(appendDir string) error {
+	if err := os.MkdirAll(appendDir, 0755); err != nil { //create dir
+		return err
+	}
+	appendFileName := fmt.Sprintf("%s.1.incr.aof", config.appendfilename)
+
+	var err error
+	appendFile, err = os.Create(filepath.Join(appendDir, appendFileName))
+	if err != nil {
+		return err
+	}
+
+	manifestFile, err = os.Create(filepath.Join(appendDir, config.appendfilename+".manifest"))
+	if err != nil {
+		return err
+	}
+
+	if _, err := manifestFile.Write([]byte(fmt.Sprintf("file %s seq %d type %c", appendFileName, 1, 'i'))); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func GetAppendFile(appenddirname, appendfilename, appendfsync *string) error {
+	//check if the directory already exists
+	appendDir := filepath.Join(config.dir, *appenddirname)
+	info, err := os.Stat(appendDir)
+	if err != nil && errors.Is(err, fs.ErrNotExist) { //if already exists but was an error
+		return err
+	}
+
+	//so either exists or doesn't, now check
+	if err != nil { // this means it does not exist, so create
+		if err := createAppendManifest(appendDir); err != nil {
+			return err
+		}
+	}
+
+	if info.IsDir() {
+		if err := replayAppendFile(appendDir); err != nil {
+			return err
+		}
+	} else {
+		return fmt.Errorf("Invalid object exists at append directory")
 	}
 
 	return nil
