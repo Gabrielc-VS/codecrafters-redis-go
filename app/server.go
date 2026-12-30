@@ -207,17 +207,20 @@ func replayAppendFile(appendDir string) error {
 	return nil
 }
 func createAppendManifest(appendDir string) error {
+	fmt.Println("appendDir: ", appendDir)
 	if err := os.MkdirAll(appendDir, 0755); err != nil { //create dir
 		return err
 	}
 	appendFileName := fmt.Sprintf("%s.1.incr.aof", config.appendfilename)
 
 	var err error
+	fmt.Println("appendFile: ", filepath.Join(appendDir, appendFileName))
 	appendFile, err = os.Create(filepath.Join(appendDir, appendFileName))
 	if err != nil {
 		return err
 	}
 
+	fmt.Println("manifestFile: ", filepath.Join(appendDir, config.appendfilename+".manifest"))
 	manifestFile, err = os.Create(filepath.Join(appendDir, config.appendfilename+".manifest"))
 	if err != nil {
 		return err
@@ -234,12 +237,13 @@ func GetAppendFile(appenddirname, appendfilename, appendfsync *string) error {
 	//check if the directory already exists
 	appendDir := filepath.Join(config.dir, *appenddirname)
 	info, err := os.Stat(appendDir)
-	if err != nil && errors.Is(err, fs.ErrNotExist) { //if already exists but was an error
+	if err != nil && !errors.Is(err, fs.ErrNotExist) { //if already exists but was an error
 		return err
 	}
 
 	//so either exists or doesn't, now check
 	if err != nil { // this means it does not exist, so create
+		fmt.Println("Create manifest")
 		if err := createAppendManifest(appendDir); err != nil {
 			return err
 		}
