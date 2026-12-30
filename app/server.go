@@ -232,10 +232,6 @@ func GetAppendFile(appenddirname, appendfilename, appendfsync *string) error {
 	//check if the directory already exists
 	appendDir := filepath.Join(config.dir, *appenddirname)
 	info, err := os.Stat(appendDir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) { //if already exists but was an error
-		return err
-	}
-
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		if err := createAppendManifest(appendDir); err != nil {
