@@ -114,6 +114,9 @@ func HandleCommand(conn net.Conn, args []string, queueCommands *bool, commandQue
 	case "KEYS":
 		return keys(args)
 
+	case "SUBSCRIBE":
+		return subscribe(args)
+
 	default:
 		fmt.Println("Unknown command:", command)
 		return EncodeSimpleError("ERR unknown Command")
