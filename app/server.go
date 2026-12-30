@@ -158,10 +158,8 @@ func replayAppendFile(appendDir string) error {
 			return nil, err
 		}
 		if len(files) != 1 {
-			fmt.Println("no. files: ", len(files))
 			return nil, fmt.Errorf("Invalid no. files")
 		}
-		fmt.Println("Get file: ", files[0])
 		file, err := os.Open(files[0])
 		if err != nil {
 			return nil, err
@@ -207,20 +205,17 @@ func replayAppendFile(appendDir string) error {
 	return nil
 }
 func createAppendManifest(appendDir string) error {
-	fmt.Println("appendDir: ", appendDir)
 	if err := os.MkdirAll(appendDir, 0755); err != nil { //create dir
 		return err
 	}
 	appendFileName := fmt.Sprintf("%s.1.incr.aof", config.appendfilename)
 
 	var err error
-	fmt.Println("appendFile: ", filepath.Join(appendDir, appendFileName))
 	appendFile, err = os.Create(filepath.Join(appendDir, appendFileName))
 	if err != nil {
 		return err
 	}
 
-	fmt.Println("manifestFile: ", filepath.Join(appendDir, config.appendfilename+".manifest"))
 	manifestFile, err = os.Create(filepath.Join(appendDir, config.appendfilename+".manifest"))
 	if err != nil {
 		return err
@@ -241,20 +236,19 @@ func GetAppendFile(appenddirname, appendfilename, appendfsync *string) error {
 		return err
 	}
 
-	//so either exists or doesn't, now check
-	if err != nil { // this means it does not exist, so create
-		fmt.Println("Create manifest")
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		if err := createAppendManifest(appendDir); err != nil {
 			return err
 		}
+	case err != nil:
+		return err
+	case !info.IsDir():
+		return fmt.Errorf("Invalid object exists at append directory")
 	}
 
-	if info.IsDir() {
-		if err := replayAppendFile(appendDir); err != nil {
-			return err
-		}
-	} else {
-		return fmt.Errorf("Invalid object exists at append directory")
+	if err := replayAppendFile(appendDir); err != nil {
+		return err
 	}
 
 	return nil
